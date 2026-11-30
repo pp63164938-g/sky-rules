@@ -23,7 +23,7 @@ allow_implicit_invocation: false
 环境与配置中心指向确认：
 
 1. 先列出项目 `document/k8s` 里 `*-values*.yaml` 的 `SPRING_PROFILES_ACTIVE`，这些才是当前项目可切换的环境，不要写死成 `dev`、`test`、`prod`。用户指定其中一个就用它；没指定时用 `dev`；项目没有 `dev` 时问用户选哪个。
-2. 切换环境只改启动参数，不改项目代码。密码只出现在当次命令或本机 `$env:TEMP` 临时 `.props` 文件里，不写进技能，不提交。没有对应 values 时，只传 `-Dspring.profiles.active=<环境>`，缺账号就问用户。
+2. 切换环境只改启动参数，不改项目代码。密码只出现在当次命令或本机 `$env:TEMP` 临时 `.props` 文件里，不写进技能，不提交。没有对应 values 时，只传 `-Dspring.profiles.active=<环境>`，缺账号就问用户。**凭证往往不在 values 里**：`*-values*.yaml` 的 `env` 通常只有 `SPRING_PROFILES_ACTIVE`、`NACOS_*` 等，数据源与中间件的主机、账号由配置中心的公共配置（如 `common.yml`）以 `${XXX_ADDRESS}`、`${XXX_USERNAME}`、`${XXX_PASSWORD}` 形式提供。切环境或排障前要把「应用配置 + 公共配置」两份都拉下来核对，别只改 profile 就以为换了库。
 3. **禁止假定同名 K8s 内网域名指向同一套 Nacos**：不同环境的 values 可能都写 `*.svc.cluster.local`，但在各自集群内指向不同 Nacos 实例，而本机办公网 DNS 常固定解析到单一集群（如 `dev`）；同时跨集群环境的 Nacos 外部域名可能只开放 HTTP 80 而未开放 Nacos 2.x 客户端必需的 gRPC 端口（`端口 + 1000`）。切非默认环境前，先在本机核对 `NACOS_HOST` 解析落点与 gRPC 可达性：
    - 若同一配置中心按后缀区分环境且 gRPC 可达，传入对应 `NACOS_*` 与 `-Dspring.profiles.active=<环境>`。
    - 若目标环境 Nacos 仅 HTTP 配置接口可达而 gRPC 不可达，或本机 DNS 固定落到另一集群 Nacos：禁止拿跨集群密码硬撞，也禁止在主数据源仍连旧集群库时宣称已切到目标环境；应通过可达 HTTP 接口拉取目标环境配置到 `$env:TEMP`，在 `.props` 中以 `-Dspring.config.additional-location=file:<正斜杠路径>` 加载（多文件按公共配置在前、应用配置在后逗号分隔；或结合用户已确认的目标库凭证显式覆盖 `spring.datasource.dynamic.datasource.<名称>.url/username/password` / `spring.datasource.*`，并将集群内地址如 Doris 内网端口替换为注释或公共配置标明的集群外端口）。
@@ -34,6 +34,7 @@ allow_implicit_invocation: false
 2. **编译与按项目隔离的幂等参数文件**：先 `compile` 再启动（`compile` 只生成 `target/classes`；不用 IDE 临时生成的 `cp_*.argfile`）。用 Maven 为本项目生成 runtime classpath，写入按 `<artifactId>` 隔离的 `$env:TEMP\kl-run-java-<artifactId>.argfile`；所有 `-D` 参数整份覆写到 `$env:TEMP\kl-run-java-<artifactId>.props`（UTF-8 无 BOM，每个 key 只保留一行，禁止用 `+=` 反复追加制造重复行）：
    - 必带基础项：`-Dserver.port=<端口>`、`-Dlocal.run=true`、项目需要的 `-Dspring.profiles.active=<环境>` 及已确认的配置中心 / 数据源参数。
    - **非主链路子数据源降级规则**：多数据源项目（`dynamic-datasource`）若某个子数据源缺凭证或网络不通，先在项目源码搜索 `@DS("<名称>")` 核查引用范围——命中当前验证主链路时**禁止忽略**，停下向用户确认该库连接串与账号；确认仅旁路模块使用时，写入 `-Dspring.datasource.dynamic.datasource.<名称>.lazy=true` 跳过启动期建池，并在回执中列明受影响功能。非阻塞外部组件（如本地不可达的调度中心注册）保持不阻断启动并在回执说明。
+   - **连共享环境默认隔离本机**：确认本项目关闭实例对外暴露的开关后写入 `.props`——调度执行器注册（按项目 `@ConditionalOnProperty` 的真实开关，昆仑系常见 `-Ddeploy.type=replica`）、Dubbo provider 注册（`-Ddubbo.registry.register=false`）、Nacos 服务发现注册（`-Dspring.cloud.nacos.discovery.register-enabled=false`，只关注册、保留服务发现，Feign 仍能解析其他服务名）。三项都不改代码、不改配置中心，属于「本地直连借环境配置」的默认动作，在回执「忽略 / 懒加载项」逐条说明；确实需要网关把流量打到本机时不加。
 3. **自包含单行运行指令（关旧启新合一）**：进程放后台，不要另建日志文件。无论是首次启动、排障重试还是最终交付，输出给用户在 PowerShell 执行的运行指令必须满足：
    - **强制完整单行**，语句间以 `;` 分隔，引号成对闭合；严禁使用行尾反引号 `` ` `` 折行或 `@'...'@` 多行文本块（防止终端卡进 `>>` 续行提示符）。
    - **开头固定只按 `<启动类全名>` 停止本服务旧进程**，再启动新进程（严禁按端口杀进程）。用户重复执行同一条命令即可自动关闭本服务上一次进程、释放原端口并重新开启：
@@ -51,6 +52,7 @@ mvn -q compile "-Dmdep.includeScope=runtime" "-Dmdep.outputFile=$env:TEMP\kl-run
 4. **健康检查与最终生效环境实证**：
    - 用项目自己的健康检查确认起来了。Spring Boot 通常是 `http://127.0.0.1:<端口>/actuator/health` 返回 `UP`。日志里出现数据源 `Start completed` 不算成功，进程退出或端口没监听就是失败。
    - **核验实际连通的环境与数据库**：若暴露了 `/actuator/env`，必须读取最终生效的 `spring.profiles.active` 及主数据源 `url` 的主机与库名（脱敏）；未暴露时核对启动日志实际加载的 `PropertySource` 与连接目标。**严禁只凭命令行传入的 `-D` 占位符回显就宣称已连上目标环境**。如果进程没注册到目标环境配置中心，如实告知原因，不要假装已经连上。
+   - **`Started` 行不等于初始化都成功**：核对启动日志里被 try/catch 吞掉的外部依赖初始化失败（启动期 Feign / Dubbo 预加载、汇率或字典缓存刷新等）。这类失败下健康检查照样 `UP`，但相关功能会静默降级，必须写进回执的降级说明，不要因为 `UP` 就略过。
 5. **异常按需排障（一轮闭环）**：编译失败、启动后进程退出、健康检查未通过，或实测数据源与目标环境不一致时，读取 [启动异常排障引用](references/kl-run-java--troubleshooting.md)，从项目已有日志文件（由 `logback*.xml` 的 `LOG_HOME` 确定，UTF-8 读取，不另建日志文件）取首个失败层级的 `Caused by` 最小修一次，再查健康检查与环境实证。不要同时改多个配置；同一失败签名修一次仍失败，把准确原因和日志路径交给用户，不要继续猜。
 
 断点说明：上面的命令只打开调试端口（默认 `5005`），不会自动连上 IDE。VS Code 按 `Ctrl+Shift+D`，选 `Java: Attach`，服务起来后按 `F5`。不附加时服务照常跑，断点不会停。一条命令不能同时完成「启动 Java」和「打开 IDE 调试器」。
