@@ -171,10 +171,13 @@ allow_implicit_invocation: false
 | xxl-job 库名 | `xxl_job_01` | `xxl_job` | 用户提供的生产 / 测试 SQL 对照 |
 | xxl-job 表名 | `xxl_job_01.xxl_job_info` | `xxl_job.xxl_job_info` | 同上 |
 | xxl-job `trigger_next_time` | 通常省略 | 必须按 `schedule_conf` 推导下次触发并与调度周期对齐 | 用户提供的生产 SQL |
+| xxl_job 库 → TOP 连接名 | `mysql-05` | `mysql-14-prod` | 用户提供的生产 SQL 弹窗截图 |
+| 其他库 → TOP 连接名 | 按测试连接 | 先 `list_connections(type=mysql)` 按库名匹配，匹配不到才问 | 平台能力 |
 | Nacos 数据源等变量 | 允许 `${MYSQL_08_ADDRESS}` 这类 common.yaml 变量 | 不读 common，必须写具体值 | 用户提供的生产 Nacos 截图 |
 
 - 命中映射的变更直接按线上写法生成，不再逐项问用户；但未命中映射、且无法从工具或上下文确认的差异，按 2.2 确定式列出「测试是这样 / 线上我打算这样」让用户确认，禁止自行猜测线上值。
-- 线上库连接名、Nacos 实例名按 `list_connections` 实际返回取，禁止由测试连接名类推。
+- 线上库连接名：优先查上表映射；映射没有的用 `list_connections(type=mysql)` 按库名匹配；都拿不到才问用户。禁止由测试连接名类推生产连接名。Nacos 实例名同理，按 `list_connections(type=nacos)` 取。
+- SQL 正文（含 `trigger_next_time` 的计算方式）属于业务内容，由用户提供或确认，本工作流只负责环境差异映射，不沉淀业务 SQL 写法。
 
 ### 3.6 差异与冲突预检
 
@@ -334,4 +337,5 @@ xxx-service !123 https://…
 | TOP 是否支持定时 | MCP `create_custom_release` 无时间参数 | 工具新增参数 | 更新 5.2 并把默认时间改为直接写入 |
 | 计划时间默认值 | 用户约定次日 09:15 | 用户改约定 | 更新第 0 节 |
 | xxl-job 库表命名与 trigger_next_time | 用户提供的生产 / 测试 SQL 对照 | 命名规则变化 | 更新 3.5 映射表 |
+| xxl_job 库对应的生产连接 | 用户提供的生产 SQL 弹窗截图 | 连接改名 | 重新截图确认后更新 3.5 映射表 |
 | Nacos 线上不用 common 变量 | 用户提供的生产 Nacos 截图 | 线上开始支持 common 变量 | 更新 3.5 映射表 |
