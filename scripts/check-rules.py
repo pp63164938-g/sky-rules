@@ -31,6 +31,7 @@ UPDATE_RULES_WORKFLOW = WORKFLOWS_DIR / "base.update-rules.md"
 PROJECT_CONTEXT_WORKFLOW = WORKFLOWS_DIR / "base.project-context.md"
 REQUIREMENT_DEV_CLOSED_LOOP_WORKFLOW = WORKFLOWS_DIR / "base.requirement-dev-closed-loop.md"
 PINGCODE_FIX_BUG_WORKFLOW = WORKFLOWS_DIR / "base.pingcode-fix-bug.md"
+RELEASE_WORKFLOW = WORKFLOWS_DIR / "base.release.md"
 KL_GEN_PAGE_WORKFLOW = WORKFLOWS_DIR / "kl.gen-page.md"
 SYNC_SCRIPT = ROOT / "sync-workflows.py"
 SYNC_TARGETS_EXAMPLE = ROOT / "sync-targets.example.json"
@@ -459,6 +460,7 @@ def check_index_files(entries: list[dict[str, str]]) -> None:
     project_context_workflow = read_text(PROJECT_CONTEXT_WORKFLOW)
     requirement_dev_closed_loop_workflow = read_text(REQUIREMENT_DEV_CLOSED_LOOP_WORKFLOW)
     pingcode_fix_bug_workflow = read_text(PINGCODE_FIX_BUG_WORKFLOW)
+    release_workflow = read_text(RELEASE_WORKFLOW)
 
     missing_from_rules_readme = [
         entry["path"]
@@ -640,6 +642,25 @@ def check_index_files(entries: list[dict[str, str]]) -> None:
         )
     else:
         STATE.ok("base.pingcode-fix-bug.md 已限制为用户显式调用")
+
+    required_release_markers = [
+        "allow_implicit_invocation: false",
+        "仅允许用户显式触发",
+        "不构成触发条件",
+        "发布确认单",
+        "禁止执行任何写操作",
+        "基础包只参与合并",
+    ]
+    missing_release_markers = [
+        marker for marker in required_release_markers if marker not in release_workflow
+    ]
+    if missing_release_markers:
+        STATE.fail(
+            "base.release.md 缺少仅显式调用与确认门禁约束: "
+            + ", ".join(missing_release_markers)
+        )
+    else:
+        STATE.ok("base.release.md 已限制为用户显式调用并包含发布确认门禁与基础包约束")
 
 
 def split_frontmatter(text: str) -> tuple[dict[str, str], str]:
