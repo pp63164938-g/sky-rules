@@ -164,6 +164,18 @@ allow_implicit_invocation: false
 - SQL 的自动审核在提交时执行；有 warning 时 DBA 审批必须显式勾「已知悉」。
 - 三处都没信号且用户确认没有时，确认单写「无 SQL / Nacos 变更」。
 
+**环境差异映射**（测试与线上的写法不同，映射关系明确的直接按映射做，但确认单必须用 ⚠️ 标出差异，禁止静默替换）：
+
+| 变更 | 测试环境 | 线上环境 | 依据 |
+| --- | --- | --- | --- |
+| xxl-job 库名 | `xxl_job_01` | `xxl_job` | 用户提供的生产 / 测试 SQL 对照 |
+| xxl-job 表名 | `xxl_job_01.xxl_job_info` | `xxl_job.xxl_job_info` | 同上 |
+| xxl-job `trigger_next_time` | 通常省略 | 必须按 `schedule_conf` 推导下次触发并与调度周期对齐 | 用户提供的生产 SQL |
+| Nacos 数据源等变量 | 允许 `${MYSQL_08_ADDRESS}` 这类 common.yaml 变量 | 不读 common，必须写具体值 | 用户提供的生产 Nacos 截图 |
+
+- 命中映射的变更直接按线上写法生成，不再逐项问用户；但未命中映射、且无法从工具或上下文确认的差异，按 2.2 确定式列出「测试是这样 / 线上我打算这样」让用户确认，禁止自行猜测线上值。
+- 线上库连接名、Nacos 实例名按 `list_connections` 实际返回取，禁止由测试连接名类推。
+
 ### 3.6 差异与冲突预检
 
 - 每个工程每个阶段合并前先 `compare_branches`，记录差异提交数；无差异的阶段在确认单标「无差异，跳过」。
@@ -219,9 +231,13 @@ allow_implicit_invocation: false
   ```sql
   …
   ```
-   依据：SQL 来自用户口述；连接建议依据「测试环境同名库在 mysql-xx」类推，生产未核实
+   依据：SQL 来自用户口述；连接来自 list_connections 生产实例
+   ⚠️ 线上与测试不同：库 xxl_job_01 → xxl_job；已补 trigger_next_time（测试省略）
 - Nacos 步骤：无
-   依据：工单描述与提交标题均无 nacos 信号，用户确认无
+  依据：工单描述与提交标题均无 nacos 信号，用户确认无
+- Nacos 步骤（有时）：
+   依据：来自用户提供的 yaml
+   ⚠️ 线上与测试不同：${MYSQL_08_ADDRESS} 等变量已替换为具体值（线上不读 common）
 - 已有准备中发布单：无 → 新建
    依据：list_releases(status=preparing) 同环境同标题无命中
 - 提交策略：只建单 — 待确认
@@ -317,3 +333,5 @@ xxx-service !123 https://…
 | 发布单详情页路径 | 用户验证：`/releases/{ID}` | 链接 404 | 停止拼链接，向用户要新路径 |
 | TOP 是否支持定时 | MCP `create_custom_release` 无时间参数 | 工具新增参数 | 更新 5.2 并把默认时间改为直接写入 |
 | 计划时间默认值 | 用户约定次日 09:15 | 用户改约定 | 更新第 0 节 |
+| xxl-job 库表命名与 trigger_next_time | 用户提供的生产 / 测试 SQL 对照 | 命名规则变化 | 更新 3.5 映射表 |
+| Nacos 线上不用 common 变量 | 用户提供的生产 Nacos 截图 | 线上开始支持 common 变量 | 更新 3.5 映射表 |
