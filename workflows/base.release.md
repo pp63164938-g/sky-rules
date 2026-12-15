@@ -283,8 +283,8 @@ allow_implicit_invocation: false
 
 ### 5.2 创建发布单（TOP）
 
-1. `create_custom_release`（标题、主环境 key、描述）→ 记下返回的 ID 和单号。主环境取服务数最多的那个；MCP 头部只接受单环境。
-2. 逐个**普通服务** `add_release_step`（`deploy_service`，`service` / `environment` / `branch`），每个步骤写该服务自己的环境；平台会自动为每个服务注入前置构建镜像步骤。基础包不加。步骤环境与头部不同被平台拒绝时停止并告知用户：MCP 无法在头部声明多环境，需在网页补选环境后再加，或经确认后拆单。
+1. `create_custom_release`（标题、主环境 key、描述）→ 记下返回的 ID 和单号。主环境取服务数最多的那个；MCP 头部只接受单环境，不影响步骤各自带环境。
+2. 逐个**普通服务** `add_release_step`（`deploy_service`，`service` / `environment` / `branch`），每个步骤写该服务自己的环境；平台会自动为每个服务注入前置构建镜像步骤。基础包不加。多环境同单是平台已验证的正常形态，按此直接建，不做拆单。
 3. 确认单里的 SQL / Nacos 步骤：`add_release_step`（`sql_release` / `nacos_config`），参数按 3.5 收集结果。
 4. 在已有发布单上调整时：新增用 `add_release_step`，改参数用 `update_step_config`，不多建单。
 5. 用户选「提交审批」时 `submit_release`；选「只建单」时不提交。生产环境提交后进入审批流，非生产进入创建者确认。
@@ -330,7 +330,7 @@ xxx-service !123 https://…
 | --- | --- | --- | --- |
 | 环境允许分支模式 | `list_environments` 实时返回 | 模式变化 | 每次都实时查，不写死 |
 | 环境到默认分支映射 | more-tool `create_merge_requests` 目标分支定义；基础包规则 `develop→test`、`main→prod`、`integration→dev` 同口径 | 工具参数变化 | 以工具当前契约为准，更新本表 |
-| 多环境同单 | TOP 网页「目标环境（可多选）」+「生产与非生产不能混选」；MCP `create_custom_release` 头部仅单环境 | 步骤级环境被拒 / MCP 新增多环境参数 | 被拒时回退网页补环境或拆单；新增参数后改为头部直接声明 |
+| 多环境同单 | TOP 网页「目标环境（可多选）」+「生产与非生产不能混选」；平台已有单张多环境单（含 2 个环境 24 步骤）正常完成的实证；MCP `create_custom_release` 头部仅单环境，步骤级 `environment` 按服务写 | 步骤级环境被拒 / MCP 新增多环境参数 | MCP 路径首次被拒时回退网页补环境或拆单并更新本行；新增参数后改为头部直接声明 |
 | 基础包判据 | `get_library_build_rules` 返回规则 vs 「不是基础包（service_type=application）」 | 返回文案变化 | 以当前返回为准，更新 3.4 |
 | PingCode 字段 | `get_pingcode_task` 返回 `title`、`description`、`url` | 字段变化 | 更新 2.1 |
 | `release/*` 命名与创建时机 | 发版中心既定口径（从最新 main 创建、已有则复用） | 发版中心规则变化 | 回本仓库更新本工作流 |
