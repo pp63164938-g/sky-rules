@@ -18,6 +18,7 @@
 | `backend/30-auth-permission-security.md` | 鉴权、权限与安全边界 |
 | `backend/40-jobs-cache-observability.md` | 任务、缓存与可观测性 |
 | `backend/50-multi-version-local-debug.md` | 多版本开发部署与本地联调 |
+| `backend/60-shared-library-change.md` | 基础包变更授权与版本同步。开发实践总结，非企业原文 |
 | `lang/java.md` | Java 语言规范。只收录企业文档原文；原文未到位的部分仍是待核对骨架 |
 | `practice/java.md` | 开发 sky Java 项目时总结的写法。不是企业原文，不覆盖 `lang/java.md` |
 

@@ -54,6 +54,7 @@ alwaysApply: true
 | 前端页面 / 组件 / 样式 / i18n / Icon | `rules/frontend/` 对应规则、`组件 / 函数 / Hook 使用前查证规范`、`CSS/SCSS 样式规范` |
 | 后端接口实现 / 数据库 / 鉴权 / 任务缓存 | `rules/enterprise/sky/backend/` 对应规则、`后端接口契约与服务分层规范`、`后端数据持久化与事务规范` |
 | 多版本本地联调 / 灰度版本隔离 | `rules/enterprise/sky/backend/50-multi-version-local-debug.md`、`base-run-dev`、`kl-gen-page` |
+| 修改基础包 / 二方包 / 共享库 | `rules/enterprise/sky/backend/60-shared-library-change.md`；改前必须取得用户同意并同步版本号 |
 | 语言层规范匹配（注释 / 类型 / 枚举分支 / 函数抽象） | `package.json` 项目读 `rules/lang/js-ts.md`；`pom.xml` / `build.gradle` 项目读 `rules/lang/java.md`，命中企业时同时读 `rules/enterprise/<企业标识>/lang/java.md`（当前 sky 为 `rules/enterprise/sky/lang/java.md`）并按冲突裁决原则生效；禁止默认「后端 = Java」「JS = 前端」 |
 | 全栈开发 / 跨端测试 / 发布回滚 | `全栈测试、迁移与发布规范`、`rules/enterprise/sky/backend/` 对应规则 |
 | 通用开发边界 / 需求读取 / Git / 终端验证 | `rules/common/` 对应规则、`禁止自行发散`、`代码生成后全局规范自检门禁` |

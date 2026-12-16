@@ -107,6 +107,11 @@
       "description": "版本标识、本地环境变量、页面版本参数和请求头透传"
     },
     {
+      "path": "enterprise/sky/backend/60-shared-library-change.md",
+      "title": "基础包变更与版本同步",
+      "description": "基础包修改授权、子模块版本声明、引用方依赖版本和 CI 发布版本核对"
+    },
+    {
       "path": "enterprise/sky/lang/java.md",
       "title": "Java 语言规范",
       "description": "只收录 sky 企业后端文档原文，不收开发总结"

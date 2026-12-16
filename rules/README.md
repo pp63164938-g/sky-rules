@@ -44,6 +44,7 @@
 | `enterprise/sky/backend/30-auth-permission-security.md` | sky 后端鉴权权限与安全边界 | 服务端鉴权、权限校验、资源归属、租户隔离和敏感信息保护 |
 | `enterprise/sky/backend/40-jobs-cache-observability.md` | sky 后端任务缓存与可观测性 | 定时任务、队列、缓存、分布式锁、日志、指标、告警和失败终态 |
 | `enterprise/sky/backend/50-multi-version-local-debug.md` | sky 多版本开发部署与本地联调 | 版本标识、本地环境变量、页面版本参数、请求头透传 |
+| `enterprise/sky/backend/60-shared-library-change.md` | sky 基础包变更与版本同步 | 基础包修改授权、子模块版本声明、引用方依赖版本和 CI 发布版本核对 |
 | `enterprise/sky/lang/java.md` | sky Java 企业原文 | 只收录 sky 企业后端文档原文，不收开发总结 |
 | `enterprise/sky/practice/java.md` | sky Java 实践总结 | 开发 sky Java 项目时总结、企业文档未写的写法 |
 | `common/80-terminal-node-model.md` | 通用终端文件 Node 模型 | 终端文件编码、Node 版本管理、模型专用规范 |
@@ -65,7 +66,7 @@
 | 开发 sky 项目时总结的写法 | `enterprise/sky/practice/` | 企业文档没写、当前又在做 sky 项目。Java 进 `practice/java.md` |
 | Vue、组件、Hook、SCSS、UI、路由、i18n、Icon、浏览器交互 | `frontend/` | 约束前端页面、组件、样式和用户界面 |
 | 个人后端规则 | `backend/` | 不归属任何企业，且前后端个人规则都适用的后端约束 |
-| sky 后端、sky 多版本本地联调 | `enterprise/sky/backend/` | 来源是 sky 企业规范；先读 `enterprise/sky/README.md` |
+| sky 后端、sky 多版本本地联调、基础包变更 | `enterprise/sky/backend/` | 来源是 sky 企业规范或 sky 项目实践；先读 `enterprise/sky/README.md` |
 | 新增其他企业规范 | `enterprise/<企业标识>/` | 先读 `enterprise/README.md`，禁止写入个人规则目录 |
 | 项目专属补充 | `projects/*.md` | 只服务某个项目，不应污染通用规则 |
 | 具体工作步骤 | `workflows/base.*.md` 或 `workflows/kl.*.md` | 更像流程，不是单条规则 |
