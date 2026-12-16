@@ -23,6 +23,7 @@
 | --- | --- | --- |
 | `global-rules.md` | 常驻入口与 P0 红线 | 核心理念、规则读取策略、P0 硬性红线、场景索引、示例要求 |
 | `common/10-workflow.md` | 通用开发工作流与需求读取 | 任务分级、生效规则告知、查证收口、需求文档读取、需求与接口优先级、Git 操作规范 |
+| `common/15-verified-facts.md` | 事实性值必须查证或标注 | 交付给用户的 SQL、命令、步骤里的表名、字段名、ID、key 名，要么查证要么标注未验证 |
 | `common/20-no-hallucination.md` | 通用禁止发散与最小侵入 | 禁止脑补、禁止静默发散、禁止顺手优化、精准替换 |
 | `common/30-formatting.md` | 通用格式化规范 | Codex 修改代码后的格式化与轻量验证要求 |
 | `common/40-comments.md` | 通用代码清理与注释 | 代码清理、注释内容边界、文件头注释 |
@@ -61,6 +62,7 @@
 | --- | --- | --- |
 | P0 红线、规则读取策略、场景索引 | `global-rules.md` | 需要所有任务第一时间看到，且不读细则也不能违反 |
 | 需求读取、禁止脑补、Git、注释、格式化、终端、接口契约协作、跨端测试与发布 | `common/` | 前端、后端和其他开发任务都适用 |
+| 给用户 SQL、命令、操作步骤时的事实性值 | `common/15-verified-facts.md` | 表名、字段名、ID、key 名等要么查证要么标注未验证 |
 | 不限定企业的 JS/TS、Java 语言层写法 | `lang/` | 个人通用写法。sky 项目里总结的 Java 写法不放这里 |
 | sky 企业文档原文 | `enterprise/sky/` 对应主题文件 | 来源是企业文档。Java 原文只进 `enterprise/sky/lang/java.md` |
 | 开发 sky 项目时总结的写法 | `enterprise/sky/practice/` | 企业文档没写、当前又在做 sky 项目。Java 进 `practice/java.md` |

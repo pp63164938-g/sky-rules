@@ -12,6 +12,11 @@
       "description": "任务分级、生效规则告知、查证收口、需求文档读取、需求与接口优先级、Git 操作规范"
     },
     {
+      "path": "common/15-verified-facts.md",
+      "title": "事实性值必须查证或标注",
+      "description": "交付给用户的 SQL、命令、步骤里的表名、字段名、ID、key 名，要么查证要么标注未验证"
+    },
+    {
       "path": "common/20-no-hallucination.md",
       "title": "通用禁止发散与最小侵入",
       "description": "禁止脑补、禁止静默发散、禁止顺手优化、精准替换"
