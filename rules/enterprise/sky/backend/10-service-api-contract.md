@@ -21,6 +21,8 @@
 - Controller / Router 只做协议适配、鉴权入口、参数绑定和响应包装；业务判断由 Service / Domain 层承载。
 - 响应对象应显式组装，只暴露前端或调用方需要的字段。
 - 接口变更涉及兼容旧客户端时，必须说明版本策略、兼容字段和移除条件。
+- **分页接口统一走 `Query<T>`**：POST 分页接口的入参统一为 `@RequestBody Query<XxxQueryDTO>`，分页参数（`current`、`size`）和排序（`ascs`、`descs`）随 body 传递，`Query.params` 承载业务筛选条件；Service 层用 `query.getPagination()` 取分页对象传给 Mapper。禁止用 `@RequestParam` 单独接 `current` / `size`，禁止把分页参数混进业务 DTO。参考：`SrmTierTaskController.page`、`SrmSupplierBalanceAlertConfigController.pageSupplierBalanceAlert`。
+- **单页上限在 Controller 层用 `Integer` 比较**：`Query.size` 是 `Integer` 包装类型，限制上限时写 `if (query.getSize() == null || query.getSize() > N) query.setSize(N)`，不要用 `Math.min` 混合 `long` 和 `Integer`。
 
 **代码示例**：
 
