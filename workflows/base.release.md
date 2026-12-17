@@ -23,7 +23,7 @@ allow_implicit_invocation: false
 - 同一类别的多个环境必须合在同一张发布单：多个生产环境（不同云商 / 项目）或多个非生产环境各合一张，禁止按环境拆成多张单；只有生产与非生产同时存在时才拆。
 - 环境允许分支模式以 `list_environments` 实时返回为准；分支不匹配时在确认单里标红并停止，禁止先建步骤再寄希望于提交时通过。
 - 基础包只参与合并，不进发布单：基础包合并到目标分支后由平台自动构建，发布单里只放普通服务的部署步骤。
-- 发布单步骤按阶段编排：同阶段并发、不同阶段串行。阶段顺序固定为 ① SQL / Nacos → ② 后端服务部署 → ③ 前端 UI 服务部署（含刷新 CDN）。禁止把 SQL / Nacos 放在部署之后，禁止前后端混在同一阶段。
+- 发布单步骤按阶段编排：同阶段并发、不同阶段串行。阶段顺序固定为 ① SQL / Nacos → ② 后端服务部署 → ③ 前端 UI 服务部署（含刷新 CDN）。MCP 当前只能建单阶段（无 create_stage、读不到 stage_id、改不了已有步骤阶段），多阶段单需用户在网页按上述顺序手动分组；交付时必须说明这一点，禁止假装已分阶段。
 - 有 PingCode 链接时，发布标题 = 工单标题原样（如 `【v4.1329.0】本地化开发票`，不拼接不改写），发布描述 = 工单链接。没有 PingCode 时描述才写一两句「改了什么」，取自用户口述。禁止把工程清单、SQL、Nacos、计划时间塞进描述。
 - 可直接复制的内容严格对齐 more-tool 公共函数 `named-link-clipboard.ts` 的 message 格式（名称一行、链接一行、项间空行、URL 去重）；名称只用工程名，禁止自创「名称 ！IID URL」单行格式。
 - SQL / Nacos 变更必须逐项检查：从工单描述、提交记录和用户说明扫描信号；命中或用户确认存在时才纳入发布单步骤。禁止凭空添加，也禁止静默忽略。
@@ -200,14 +200,14 @@ allow_implicit_invocation: false
 
 ### 3.8 阶段编排
 
-TOP 发布单同阶段内步骤并发、不同阶段串行（R-20261209-329 实证：阶段 1 的构建与 SQL 并行，阶段 2 等阶段 1 全部完成才开始）。按下列规则划分：
+TOP 发布单同阶段内步骤并发、不同阶段串行（R-20261209-329 实证：阶段 1 的构建与 SQL 并行，阶段 2 等阶段 1 全部完成才开始）。目标划分如下，供确认单展示和用户在网页分组时对照：
 
 - 阶段 1：全部 SQL 与 Nacos 步骤。
 - 阶段 2：后端服务（服务名不含 `ui`，且非基础包）。
 - 阶段 3：前端服务（服务名含 `ui`，或 Dockerfile 路径在 `document/docker` 下）；部署后平台自动注入「刷新 CDN」步骤。
 - 前端判定优先级：服务名含 `ui` → 前端；只含 `web` 不含 `ui` → 后端；仍无法判定 → 问用户。
 - 同一服务只进一个阶段；基础包不进任何阶段。
-- 阶段划分写入确认单，每行标阶段号。
+- 阶段划分写入确认单，每行标阶段号；MCP 建单时全部步骤落阶段 1，确认单需注明「需在网页按此分组」。
 
 ## 4. 阶段二：发布确认单（确认门禁）
 
@@ -307,7 +307,7 @@ N. create_custom_release + 逐步 add_release_step → 输出发布单链接
 ### 5.2 创建发布单（TOP）
 
 1. `create_custom_release`（标题、主环境 key、描述）→ 记下返回的 ID 和单号。主环境取服务数最多的那个；MCP 头部只接受单环境，不影响步骤各自带环境。
-2. 严格按 3.8 的阶段顺序加步骤：先阶段 1（全部 SQL / Nacos），再阶段 2（后端 `deploy_service`），最后阶段 3（前端 `deploy_service`）。同阶段内按确认单顺序连续添加。MCP 无 `create_stage`，不带 `stage_id` 新加的步骤一律落阶段 1（实测）；跨阶段时 `stage_id` 从 `get_release_status` 取已有阶段，取不到就停下告知用户在网页拖动分组，禁止猜。
+2. 按 3.8 的顺序加步骤（SQL / Nacos → 后端 → 前端），保持步骤顺序正确。MCP 当前只能建单阶段：无 `create_stage`、`get_release_status` 不返回 `stage_id`、`update_step_config` 不能改阶段、无删除步骤工具，所有步骤落阶段 1。交付时明确告知用户：需在网页按确认单的阶段划分手动分组。
 3. 每个部署步骤写该服务自己的 `environment` / `branch`；平台自动注入前置构建镜像和前端刷新 CDN。基础包不加。多环境同单是平台已验证的正常形态，按此直接建，不做拆单。
 4. 在已有发布单上调整时：新增用 `add_release_step`，改参数用 `update_step_config`，不多建单。
 5. 默认不调用 `submit_release`，单子停在准备中；只有用户明确说「提交 / 发起审批」时才提交。生产环境提交后进入审批流，非生产进入创建者确认。
@@ -360,7 +360,7 @@ http://gitlab.praise.com/…/-/merge_requests/2376
 | 环境允许分支模式 | `list_environments` 实时返回 | 模式变化 | 每次都实时查，不写死 |
 | 环境到默认分支映射 | more-tool `create_merge_requests` 目标分支定义；基础包规则 `develop→test`、`main→prod`、`integration→dev` 同口径 | 工具参数变化 | 以工具当前契约为准，更新本表 |
 | 多环境同单 | TOP 网页「目标环境（可多选）」+「生产与非生产不能混选」；MCP 路径已实证：R-20261217-058 头部 skyline-kunlun-prod，步骤级 environment 写 itnio-prod 平台放行，头部自动显示两个环境 | MCP 契约变化 | 直接按多环境建，无需回退 |
-| 阶段编排 | TOP 同阶段并发、跨阶段串行；前端部署后自动注入刷新 CDN（R-20261209-329 实证）；MCP 无 create_stage，仅 add_release_step 带 stage_id | MCP 新增阶段工具 / 阶段产生规则变化 | 首次 MCP 建单后用 get_release_status 核对阶段号，不符则更新 5.2 |
+| 阶段编排 | TOP 同阶段并发、跨阶段串行；前端部署后自动注入刷新 CDN（R-20261209-329 实证）；MCP 只能建单阶段：无 create_stage、不返回 stage_id、不能改阶段、不能删步骤 | MCP 新增阶段创建 / 读取 / 移动 / 删除工具 | 新增后 5.2 改为直接按阶段建，移除网页分组提醒 |
 | 复制格式 | more-tool `web/src/utils/named-link-clipboard.ts` 的 message 格式：`name\nvalue`，项间空行，URL 去重 | 该文件格式变化 | 重新读取该文件并更新 6 |
 | Nacos 步骤字段格式 | more-tool `types/release-platform.ts` 对齐 TOP：`operation_mode` 枚举 `modify` / `create`，`config_changes` 为 string；R-20261217-058 实测中文枚举与数组均存空，枚举值 + 字符串回显正常 | TOP 字段契约变化 | 重新核对后更新 3.5 |
 | 步骤配置可读性 | MCP `get_release_status` / `get_step_logs` 只返回步骤名、类型、状态，不返回 SQL / Nacos 配置内容；MCP 无删除步骤工具 | MCP 新增步骤详情 / 删除工具 | 新增后改为 MCP 自检，移除手动核对提醒 |
