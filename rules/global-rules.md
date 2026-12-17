@@ -58,6 +58,7 @@ alwaysApply: true
 | 语言层规范匹配（注释 / 类型 / 枚举分支 / 函数抽象） | `package.json` 项目读 `rules/lang/js-ts.md`；`pom.xml` / `build.gradle` 项目读 `rules/lang/java.md`，命中企业时同时读 `rules/enterprise/<企业标识>/lang/java.md`（当前 sky 为 `rules/enterprise/sky/lang/java.md`）并按冲突裁决原则生效；禁止默认「后端 = Java」「JS = 前端」 |
 | 全栈开发 / 跨端测试 / 发布回滚 | `全栈测试、迁移与发布规范`、`rules/enterprise/sky/backend/` 对应规则 |
 | 通用开发边界 / 需求读取 / Git / 终端验证 | `rules/common/` 对应规则、`禁止自行发散`、`代码生成后全局规范自检门禁` |
+| 修 bug / 加兜底 / 防御性代码 | `rules/common/10-workflow.md`「修复必须治本，兜底必须显性且有据」 |
 | 给用户 SQL / 命令 / 操作步骤 | `rules/common/15-verified-facts.md`；表名、字段名、ID、key 名要么查证要么标注未验证，猜错两次必须停 |
 | 查证收口 / 任务看起来停在半截 | `查证收口与回合可见性门禁` |
 | Kunlun 页面生成 | `kl-gen-page`、`组件 / 函数 / Hook 使用前查证规范`、`CSS/SCSS 样式规范` |
