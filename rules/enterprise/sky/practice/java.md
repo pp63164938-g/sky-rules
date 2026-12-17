@@ -5,6 +5,73 @@
 > **优先级**：用户最新确认 > `enterprise/sky/lang/java.md` 与 `enterprise/sky/backend/` 的企业原文 > 本目录 > `rules/lang/` 个人通用规则。
 > **边界**：本目录只补企业原文没写的写法。与企业原文冲突时，不覆盖原文，交付中说明冲突点和执行依据。
 
+## 项目能力与惯例查证规范
+
+**核心原则**：在 sky 后端项目实现任何通用能力或接口形态前，必须先查项目是否已有依赖、封装、惯例用法；有就复用，没有才允许手写或自定。同时**已有写法不等于正确写法**：查到的惯例如果本身不规范，不得直接沿用，必须判断后决定。禁止看到手边的工具类就用，也禁止看到老代码这么写就跟着写。
+
+**适用场景**：
+
+- **基础能力**：分布式锁、异步任务、线程池、限流、重试、缓存、ID 生成、JSON 处理。
+- **接口形态**：分页、排序、导入导出、批量操作、统一响应包装、参数校验。
+
+**触发信号**：准备写 `new ThreadPoolExecutor`、手写 Lua、手写 `setnx`/`expire`、写 `@Async`、写重试循环、写工具类静态方法、写分页 Controller、写 `@RequestParam` 接分页参数。
+
+**硬性红线**：
+
+- 禁止只看当前类、当前模块就决定实现方式。至少 grep 整个项目：`pom.xml` 有没有现成依赖（如 Redisson、Guava、Hutool），有没有同能力的封装类（`XxxUtil`、`XxxHelper`、`@Xxx` 注解），同类能力有几处在用。
+- 禁止手写已被成熟组件覆盖的能力。项目已引入该组件时，手写等价逻辑视为重复造轮子。
+- 禁止用「手写更可控」「组件太重」作为不复用的理由而不说明具体差异。
+- 禁止把「老代码这么写」当成沿用依据。查到的惯例若有明显缺陷（类型不安全、绕过代理、易出错、和主流写法冲突），不得沿用，必须选择更规范的写法并向用户说明。
+
+**正确做法**：
+
+1. **查依赖**：`grep pom.xml` 看有没有 Redisson、Guava、Hutool、Resilience4j 等基础库。
+2. **查封装**：grep `RedissonClient`、`RLock`、`@Lock`、`XxxUtil`、`XxxHelper`，找项目现成入口。
+3. **数用法**：同类能力有 3 处以上在用某一方案时，新代码默认对齐；但若该方案有缺陷，按第 5 条处理。
+4. **判断惯例质量**：对查到的惯例问三个问题——类型是否安全？是否绕过了框架机制（代理、事务、校验）？新人容易写错吗？任一为「是」即视为不规范。
+5. **不规范时不沿用**：选择更规范的写法（通常是框架原生或主流社区的写法），并在交付时说明：项目惯例是什么、为什么不沿用、本次用了什么。
+6. **都没有才手写**：手写时在代码附近说明为什么不复用（哪个组件不满足、哪个语义不同）。
+7. **交付时说明查证结果**：复用了什么、沿用了什么惯例、否决了什么惯例及原因。未说明时视为查证未完成。
+
+**代码示例**：
+
+```java
+// ❌ 禁止 - 项目已引入 Redisson 并有 5 处在用，却手写 Lua 续期锁
+private static final String RENEW_IF_OWNER_SCRIPT =
+    "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('expire', KEYS[1], ARGV[2]) else return 0 end";
+
+// ✅ 正确 - 复用 Redisson，看门狗自动续期
+RLock lock = redissonClient.getLock(lockKey);
+if (!lock.tryLock(0, TimeUnit.SECONDS)) { return; }
+try { ... } finally { lock.unlock(); }
+```
+
+```java
+// ❌ 禁止 - 项目其他分页接口都用 @RequestBody Query<T>，这里却用 @RequestParam 单接分页参数
+@PostMapping("/page")
+public ResultData<IPage<XxxVO>> page(@RequestBody XxxQueryDTO query,
+                                      @RequestParam("current") long current,
+                                      @RequestParam("size") long size) { ... }
+
+// ✅ 正确 - 对齐项目惯例
+@PostMapping("/page")
+public ResultData<IPage<XxxVO>> page(@RequestBody Query<XxxQueryDTO> query) {
+    return ResultData.ok(xxxService.page(query));
+}
+```
+
+```java
+// 惯例不规范时的处理：项目某处用 @Async 且同类内部自调用（绕过代理，实际同步执行）
+// 不得因为「项目这么写过」就跟写；改用显式线程池提交，并说明原因
+```
+
+**判断标准**：
+
+- 新写的每个通用能力或接口形态，能否说出「查了哪些依赖、哪些封装、几处在用、惯例是否规范」。
+- 沿用的惯例，能否说出它为什么值得沿用。
+- 否决的惯例，能否说出它哪里不规范。
+- 手写方案旁边有没有「为什么不复用」的说明。
+
 ## 业务取值承载规范
 
 **核心原则**：类型、状态、查询方式等会进接口、会分支、会有文案的业务取值，必须复用项目已有枚举；没有才新增枚举。禁止在 Service、Helper 里再写一套 `private static final int`。
