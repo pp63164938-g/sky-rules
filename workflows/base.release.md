@@ -174,6 +174,7 @@ allow_implicit_invocation: false
 | xxl-job 表名 | `xxl_job_01.xxl_job_info` | `xxl_job.xxl_job_info` | 同上 |
 | xxl-job `trigger_next_time` | 通常省略 | 必须按 `schedule_conf` 推导下次触发并与调度周期对齐 | 用户提供的生产 SQL |
 | xxl_job 库 → TOP 连接名 | `mysql-05` | `mysql-14-prod` | 用户提供的生产 SQL 弹窗截图 |
+| kunlun_srm 库 → TOP 连接名 | — | `mysql-13-prod` | 用户提供的生产 SQL 弹窗截图 |
 | 其他库 → TOP 连接名 | 按测试连接 | 先 `list_connections(type=mysql)` 按库名匹配，匹配不到才问 | 平台能力 |
 | Nacos 数据源等变量 | 允许 `${MYSQL_08_ADDRESS}` 这类 common.yaml 变量 | 不读 common，必须写具体值 | 用户提供的生产 Nacos 截图 |
 
@@ -343,4 +344,5 @@ xxx-service !123 https://…
 | 计划时间默认值 | 用户约定次日 09:15 | 用户改约定 | 更新第 0 节 |
 | xxl-job 库表命名与 trigger_next_time | 用户提供的生产 / 测试 SQL 对照 | 命名规则变化 | 更新 3.5 映射表 |
 | xxl_job 库对应的生产连接 | 用户提供的生产 SQL 弹窗截图 | 连接改名 | 重新截图确认后更新 3.5 映射表 |
+| kunlun_srm 库对应的生产连接 | 用户提供的生产 SQL 弹窗截图（mysql-13-prod） | 连接改名 | 重新截图确认后更新 3.5 映射表 |
 | Nacos 线上不用 common 变量 | 用户提供的生产 Nacos 截图 | 线上开始支持 common 变量 | 更新 3.5 映射表 |
