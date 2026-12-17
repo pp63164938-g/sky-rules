@@ -359,7 +359,7 @@ http://gitlab.praise.com/…/-/merge_requests/2376
 | --- | --- | --- | --- |
 | 环境允许分支模式 | `list_environments` 实时返回 | 模式变化 | 每次都实时查，不写死 |
 | 环境到默认分支映射 | more-tool `create_merge_requests` 目标分支定义；基础包规则 `develop→test`、`main→prod`、`integration→dev` 同口径 | 工具参数变化 | 以工具当前契约为准，更新本表 |
-| 多环境同单 | TOP 网页「目标环境（可多选）」+「生产与非生产不能混选」；平台已有单张多环境单（含 2 个环境 24 步骤）正常完成的实证；MCP `create_custom_release` 头部仅单环境，步骤级 `environment` 按服务写 | 步骤级环境被拒 / MCP 新增多环境参数 | MCP 路径首次被拒时回退网页补环境或拆单并更新本行；新增参数后改为头部直接声明 |
+| 多环境同单 | TOP 网页「目标环境（可多选）」+「生产与非生产不能混选」；MCP 路径已实证：R-20261217-058 头部 skyline-kunlun-prod，步骤级 environment 写 itnio-prod 平台放行，头部自动显示两个环境 | MCP 契约变化 | 直接按多环境建，无需回退 |
 | 阶段编排 | TOP 同阶段并发、跨阶段串行；前端部署后自动注入刷新 CDN（R-20261209-329 实证）；MCP 无 create_stage，仅 add_release_step 带 stage_id | MCP 新增阶段工具 / 阶段产生规则变化 | 首次 MCP 建单后用 get_release_status 核对阶段号，不符则更新 5.2 |
 | 复制格式 | more-tool `web/src/utils/named-link-clipboard.ts` 的 message 格式：`name\nvalue`，项间空行，URL 去重 | 该文件格式变化 | 重新读取该文件并更新 6 |
 | Nacos 步骤字段格式 | more-tool `types/release-platform.ts` 对齐 TOP：`operation_mode` 枚举 `modify` / `create`，`config_changes` 为 string；R-20261217-058 实测中文枚举与数组均存空，枚举值 + 字符串回显正常 | TOP 字段契约变化 | 重新核对后更新 3.5 |
