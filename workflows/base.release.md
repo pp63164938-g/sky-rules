@@ -23,6 +23,9 @@ allow_implicit_invocation: false
 - 同一类别的多个环境必须合在同一张发布单：多个生产环境（不同云商 / 项目）或多个非生产环境各合一张，禁止按环境拆成多张单；只有生产与非生产同时存在时才拆。
 - 环境允许分支模式以 `list_environments` 实时返回为准；分支不匹配时在确认单里标红并停止，禁止先建步骤再寄希望于提交时通过。
 - 基础包只参与合并，不进发布单：基础包合并到目标分支后由平台自动构建，发布单里只放普通服务的部署步骤。
+- 发布单步骤按阶段编排：同阶段并发、不同阶段串行。阶段顺序固定为 ① SQL / Nacos → ② 后端服务部署 → ③ 前端 UI 服务部署（含刷新 CDN）。禁止把 SQL / Nacos 放在部署之后，禁止前后端混在同一阶段。
+- 发布描述只写「改了什么、影响什么」，一两句话，取自 PingCode 工单描述或用户口述；禁止把工程清单、SQL、Nacos、计划时间塞进描述，这些在步骤和确认单里已有。
+- 可直接复制的内容严格对齐 more-tool 公共函数 `named-link-clipboard.ts` 的 message 格式（名称一行、链接一行、项间空行、URL 去重）；名称只用工程名，禁止自创「名称 ！IID URL」单行格式。
 - SQL / Nacos 变更必须逐项检查：从工单描述、提交记录和用户说明扫描信号；命中或用户确认存在时才纳入发布单步骤。禁止凭空添加，也禁止静默忽略。
 - 计划执行时间默认次日 09:15（Asia/Shanghai）。TOP 后端支持 `scheduled_at`，但 MCP 工具 `create_custom_release` 未暴露该参数，建出的单为默认时间；必须写入确认单和描述，交付时提醒用户在网页补设或到点手动提交。
 - 任一服务未注册、未配置目标环境或分支不被允许时，该服务不得进入执行；禁止静默跳过，必须在确认单和交付里单列。
@@ -95,7 +98,7 @@ allow_implicit_invocation: false
 
 1. `get_pingcode_task` 接受链接或编号，取 `title`、`description`、`url`。
 2. 从 `title` 用正则 `v\d+\.\d+\.\d+` 提取版本号；提取不到必须问用户。
-3. 发布标题默认取工单标题；发布描述默认取工单 `description`，为空时取标题，仍不满足至少 5 字时问用户。
+3. 发布标题默认取工单标题；发布描述默认取工单 `description`（一两句话概括改动即可），为空时取标题，仍不满足至少 5 字时问用户。描述不堆工程清单。
 4. 计划执行时间默认次日 09:15。
 5. 拿到版本号后进入 3.3 工程扫描。
 
@@ -193,6 +196,17 @@ allow_implicit_invocation: false
 - `list_releases(status=preparing)` 查同环境、同标题或同版本号的准备中发布单；命中则在确认单写明「将在 R-xxx 基础上调整」，并把现有步骤列出来。
 - 不带状态查列表默认不含准备中单，必须显式传 `preparing`。
 
+### 3.8 阶段编排
+
+TOP 发布单同阶段内步骤并发、不同阶段串行（R-20261209-329 实证：阶段 1 的构建与 SQL 并行，阶段 2 等阶段 1 全部完成才开始）。按下列规则划分：
+
+- 阶段 1：全部 SQL 与 Nacos 步骤。
+- 阶段 2：后端服务（服务名不含 `ui`，且非基础包）。
+- 阶段 3：前端服务（服务名含 `ui`，或 Dockerfile 路径在 `document/docker` 下）；部署后平台自动注入「刷新 CDN」步骤。
+- 前端判定优先级：服务名含 `ui` → 前端；只含 `web` 不含 `ui` → 后端；仍无法判定 → 问用户。
+- 同一服务只进一个阶段；基础包不进任何阶段。
+- 阶段划分写入确认单，每行标阶段号。
+
 ## 4. 阶段二：发布确认单（确认门禁）
 
 核验完成后输出确认单，然后停下等待。禁止在确认单之后顺手执行任何写操作。
@@ -216,7 +230,7 @@ allow_implicit_invocation: false
 1. **标题**：xxx — 建议
    依据：用户口述「xxx」+ 版本 vX 拼成；PingCode 未提供
 2. **内容**：xxx — 建议
-   依据：…
+   依据：取 PingCode 工单描述 / 用户口述，一两句话，不堆工程清单
 3. **时间**：次日 09:15，需网页设置 — 默认
    依据：用户约定默认值，本次未指定
 4. **环境**：env1（n 个服务）、env2（m 个服务），全部生产 — 已定 ⚠️ 与你说的不同：你说的 env-A → 实际 env1 / env2
@@ -233,8 +247,10 @@ allow_implicit_invocation: false
    依据：范围来自 list_shared_project_modules 扫描 n 个工程命中 feature/vX；类型来自 get_library_build_rules
 
 ## 发布单（TOP）
-- 服务 × 环境 × 分支：xxx-web → env1 → main（命中 main|release/* ✅）
-   依据：服务来自 list_services 按工程 Git 地址匹配；环境来自 get_service_detail
+- 阶段 1（SQL / Nacos）：SQL m 条、Nacos n 条
+- 阶段 2（后端部署）：xxx-service → env1 → main（命中 main|release/* ✅）
+- 阶段 3（前端部署 + 刷新 CDN）：xxx-ui → env1 → main（命中 main|release/* ✅）
+   依据：服务来自 list_services 按工程 Git 地址匹配；环境来自 get_service_detail；阶段按 3.8 划分
 - SQL 步骤：
   ```sql
   …
@@ -289,8 +305,8 @@ N. create_custom_release + 逐步 add_release_step → 输出发布单链接
 ### 5.2 创建发布单（TOP）
 
 1. `create_custom_release`（标题、主环境 key、描述）→ 记下返回的 ID 和单号。主环境取服务数最多的那个；MCP 头部只接受单环境，不影响步骤各自带环境。
-2. 逐个**普通服务** `add_release_step`（`deploy_service`，`service` / `environment` / `branch`），每个步骤写该服务自己的环境；平台会自动为每个服务注入前置构建镜像步骤。基础包不加。多环境同单是平台已验证的正常形态，按此直接建，不做拆单。
-3. 确认单里的 SQL / Nacos 步骤：`add_release_step`（`sql_release` / `nacos_config`），参数按 3.5 收集结果。
+2. 严格按 3.8 的阶段顺序加步骤：先阶段 1（全部 SQL / Nacos），再阶段 2（后端 `deploy_service`），最后阶段 3（前端 `deploy_service`）。同阶段内按确认单顺序连续添加。MCP 无 `create_stage`，阶段由平台按添加顺序产生；首批步骤不加 `stage_id` 落入默认阶段，进入下一阶段时若 `get_release_status` 显示未自动开新阶段，停下告知用户在网页拖动分组，禁止猜 `stage_id`。
+3. 每个部署步骤写该服务自己的 `environment` / `branch`；平台自动注入前置构建镜像和前端刷新 CDN。基础包不加。多环境同单是平台已验证的正常形态，按此直接建，不做拆单。
 4. 在已有发布单上调整时：新增用 `add_release_step`，改参数用 `update_step_config`，不多建单。
 5. 默认不调用 `submit_release`，单子停在准备中；只有用户明确说「提交 / 发起审批」时才提交。生产环境提交后进入审批流，非生产进入创建者确认。
 6. 建单完成后立即输出发布单链接 `https://top.tyhdev.com/releases/{ID}`，作为交付第一项；禁止建完单不给链接。
@@ -307,7 +323,8 @@ MCP 工具 `create_custom_release` 未暴露 `scheduled_at`（TOP 后端支持�
 ### 发布单
 [R-xxx · 标题](https://top.tyhdev.com/releases/{ID})
 - 环境（可多个）/ 状态（准备中 / 已提交 / 审批中）
-- 步骤：构建镜像 → 部署服务 × n；SQL × n；Nacos × n
+- 阶段执行：阶段 1（SQL / Nacos）✅ / 阶段 2（后端）✅ / 阶段 3（前端 + CDN）⏳
+- 步骤：构建镜像 → 部署服务 × n；SQL × n；Nacos × n；刷新 CDN × n
 
 ### 待你处理
 - 待审批 MR / 代码冲突 / 基础包自动构建未触发：无则写「无」
@@ -319,11 +336,15 @@ MCP 工具 `create_custom_release` 未暴露 `scheduled_at`（TOP 后端支持�
 - xxx-service：release/vX → main 已创建 MR !125，待审批（链接）
 - xxx-service：代码冲突，停在第一段（链接）
 
-### 可直接复制（对齐 more-tool 格式）
-名称和链接：
-xxx-service !123 https://…
-表格：
-| 名称 | 链接 |
+### 可直接复制（严格对齐 more-tool `named-link-clipboard` 的 message 格式）
+每项名称一行、链接一行，项之间空一行；按 URL 去重，空链接不输出，保持工程顺序；名称只用工程名，不带 MR IID：
+```
+skyline-kunlun-base
+http://gitlab.praise.com/…/-/merge_requests/3450
+
+skyline-kunlun-feignapi
+http://gitlab.praise.com/…/-/merge_requests/2376
+```
 
 ### 未执行项
 - 未合并 / 未提交 / 未校验的服务 / 未触发的构建及原因：无则写「无」
@@ -336,6 +357,8 @@ xxx-service !123 https://…
 | 环境允许分支模式 | `list_environments` 实时返回 | 模式变化 | 每次都实时查，不写死 |
 | 环境到默认分支映射 | more-tool `create_merge_requests` 目标分支定义；基础包规则 `develop→test`、`main→prod`、`integration→dev` 同口径 | 工具参数变化 | 以工具当前契约为准，更新本表 |
 | 多环境同单 | TOP 网页「目标环境（可多选）」+「生产与非生产不能混选」；平台已有单张多环境单（含 2 个环境 24 步骤）正常完成的实证；MCP `create_custom_release` 头部仅单环境，步骤级 `environment` 按服务写 | 步骤级环境被拒 / MCP 新增多环境参数 | MCP 路径首次被拒时回退网页补环境或拆单并更新本行；新增参数后改为头部直接声明 |
+| 阶段编排 | TOP 同阶段并发、跨阶段串行；前端部署后自动注入刷新 CDN（R-20261209-329 实证）；MCP 无 create_stage，仅 add_release_step 带 stage_id | MCP 新增阶段工具 / 阶段产生规则变化 | 首次 MCP 建单后用 get_release_status 核对阶段号，不符则更新 5.2 |
+| 复制格式 | more-tool `web/src/utils/named-link-clipboard.ts` 的 message 格式：`name\nvalue`，项间空行，URL 去重 | 该文件格式变化 | 重新读取该文件并更新 6 |
 | 基础包判据 | `get_library_build_rules` 返回规则 vs 「不是基础包（service_type=application）」 | 返回文案变化 | 以当前返回为准，更新 3.4 |
 | PingCode 字段 | `get_pingcode_task` 返回 `title`、`description`、`url` | 字段变化 | 更新 2.1 |
 | `release/*` 命名与创建时机 | 发版中心既定口径（从最新 main 创建、已有则复用） | 发版中心规则变化 | 回本仓库更新本工作流 |
