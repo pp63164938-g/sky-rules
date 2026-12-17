@@ -27,6 +27,7 @@ allow_implicit_invocation: false
 - 有 PingCode 链接时，发布标题 = 工单标题原样（如 `【v4.1329.0】本地化开发票`，不拼接不改写），发布描述 = 工单链接。没有 PingCode 时描述才写一两句「改了什么」，取自用户口述。禁止把工程清单、SQL、Nacos、计划时间塞进描述。
 - 可直接复制的内容严格对齐 more-tool 公共函数 `named-link-clipboard.ts` 的 message 格式（名称一行、链接一行、项间空行、URL 去重）；名称只用工程名，禁止自创「名称 ！IID URL」单行格式。
 - SQL / Nacos 变更必须逐项检查：从工单描述、提交记录和用户说明扫描信号；命中或用户确认存在时才纳入发布单步骤。禁止凭空添加，也禁止静默忽略。
+- MCP 无法回读 SQL / Nacos 步骤的配置内容（data_id、变更值、SQL 正文），只能看步骤名和顺序。含 SQL / Nacos 步骤的发布单，交付时必须提醒用户在网页打开这两个步骤核对内容；禁止声称已核对。
 - 计划执行时间默认次日 09:15（Asia/Shanghai）。TOP 后端支持 `scheduled_at`，但 MCP 工具 `create_custom_release` 未暴露该参数，建出的单为默认时间；必须写入确认单和描述，交付时提醒用户在网页补设或到点手动提交。
 - 任一服务未注册、未配置目标环境或分支不被允许时，该服务不得进入执行；禁止静默跳过，必须在确认单和交付里单列。
 - 已存在可复用的准备中发布单时，优先在原单上增补或调整步骤，禁止随意另起新单；用户明确要求新建时才新建。
@@ -164,7 +165,7 @@ allow_implicit_invocation: false
 - 关键词：`sql`、`ddl`、`dml`、`migration`、`脚本`、`nacos`、`data_id`、`配置`、`config`。命中即标「疑似」，交用户确认。
 - 用户确认存在时收集步骤参数：
   - SQL：`list_connections` 查 `middleware_connection_id`，用户给 `db_name`、`sql_text`，可选 `rollback_sql`。
-  - Nacos：`nacos_instance`、`namespace`、`group`、`data_id`、`operation_mode`、`config_type`，变更内容或 `full_content`。
+  - Nacos：`nacos_instance`（TOP 连接名，如 `生产环境-nacos-01-昆仑`）、`namespace`、`group`、`data_id`；`operation_mode` 用枚举值 `modify` / `create`（禁止传中文，传了后端存空，网页回显空白）；`config_type` 用 `yaml` / `properties`；`config_changes` 为 **string** 类型的 YAML 增量（修改时填），`full_content` 为完整内容（新建时必填）。
 - Nacos 有 `sky_nacos_get_config` 时先读当前值作为变更前快照放进确认单。
 - SQL 的自动审核在提交时执行；有 warning 时 DBA 审批必须显式勾「已知悉」。
 - 三处都没信号且用户确认没有时，确认单写「无 SQL / Nacos 变更」。
@@ -185,6 +186,7 @@ allow_implicit_invocation: false
 - 线上库连接名：优先查上表映射；映射没有的用 `list_connections(type=mysql)` 按库名匹配；都拿不到才问用户。禁止由测试连接名类推生产连接名。Nacos 实例名同理，按 `list_connections(type=nacos)` 取。
 - SQL 正文（含 `trigger_next_time` 的计算方式）属于业务内容，由用户提供或确认，本工作流只负责环境差异映射，不沉淀业务 SQL 写法。
 - 给用户的 SQL、连接名、操作步骤中的库名、表名、字段名、key 名，要么来自用户口述 / 工具返回 / 映射表，要么在确认单里显性标「未验证」；同一值猜错两次必须停下问用户（见 `rules/common/15-verified-facts.md`）。
+- kunlun 线上 Nacos 实例为 `生产环境-nacos-01-昆仑`（2.x），命名空间 `skyline-kunlun`，分组 `DEFAULT_GROUP`；测试为 `测试环境-nacos-01-昆仑`。
 
 ### 3.6 差异与冲突预检
 
@@ -305,7 +307,7 @@ N. create_custom_release + 逐步 add_release_step → 输出发布单链接
 ### 5.2 创建发布单（TOP）
 
 1. `create_custom_release`（标题、主环境 key、描述）→ 记下返回的 ID 和单号。主环境取服务数最多的那个；MCP 头部只接受单环境，不影响步骤各自带环境。
-2. 严格按 3.8 的阶段顺序加步骤：先阶段 1（全部 SQL / Nacos），再阶段 2（后端 `deploy_service`），最后阶段 3（前端 `deploy_service`）。同阶段内按确认单顺序连续添加。MCP 无 `create_stage`，阶段由平台按添加顺序产生；首批步骤不加 `stage_id` 落入默认阶段，进入下一阶段时若 `get_release_status` 显示未自动开新阶段，停下告知用户在网页拖动分组，禁止猜 `stage_id`。
+2. 严格按 3.8 的阶段顺序加步骤：先阶段 1（全部 SQL / Nacos），再阶段 2（后端 `deploy_service`），最后阶段 3（前端 `deploy_service`）。同阶段内按确认单顺序连续添加。MCP 无 `create_stage`，不带 `stage_id` 新加的步骤一律落阶段 1（实测）；跨阶段时 `stage_id` 从 `get_release_status` 取已有阶段，取不到就停下告知用户在网页拖动分组，禁止猜。
 3. 每个部署步骤写该服务自己的 `environment` / `branch`；平台自动注入前置构建镜像和前端刷新 CDN。基础包不加。多环境同单是平台已验证的正常形态，按此直接建，不做拆单。
 4. 在已有发布单上调整时：新增用 `add_release_step`，改参数用 `update_step_config`，不多建单。
 5. 默认不调用 `submit_release`，单子停在准备中；只有用户明确说「提交 / 发起审批」时才提交。生产环境提交后进入审批流，非生产进入创建者确认。
@@ -329,6 +331,7 @@ MCP 工具 `create_custom_release` 未暴露 `scheduled_at`（TOP 后端支持�
 ### 待你处理
 - 待审批 MR / 代码冲突 / 基础包自动构建未触发：无则写「无」
 - 网页设置计划时间：次日 09:15（MCP 未设置）
+- 网页核对 SQL / Nacos 步骤内容：库 / 连接 / data_id / 变更值（MCP 无法回读）
 
 ### 分支合并
 - xxx-base（基础包）：feature/vX → release/vX 已合并 !123 · 自动构建 已触发 / 未触发（链接）
@@ -359,6 +362,9 @@ http://gitlab.praise.com/…/-/merge_requests/2376
 | 多环境同单 | TOP 网页「目标环境（可多选）」+「生产与非生产不能混选」；平台已有单张多环境单（含 2 个环境 24 步骤）正常完成的实证；MCP `create_custom_release` 头部仅单环境，步骤级 `environment` 按服务写 | 步骤级环境被拒 / MCP 新增多环境参数 | MCP 路径首次被拒时回退网页补环境或拆单并更新本行；新增参数后改为头部直接声明 |
 | 阶段编排 | TOP 同阶段并发、跨阶段串行；前端部署后自动注入刷新 CDN（R-20261209-329 实证）；MCP 无 create_stage，仅 add_release_step 带 stage_id | MCP 新增阶段工具 / 阶段产生规则变化 | 首次 MCP 建单后用 get_release_status 核对阶段号，不符则更新 5.2 |
 | 复制格式 | more-tool `web/src/utils/named-link-clipboard.ts` 的 message 格式：`name\nvalue`，项间空行，URL 去重 | 该文件格式变化 | 重新读取该文件并更新 6 |
+| Nacos 步骤字段格式 | more-tool `types/release-platform.ts` 对齐 TOP：`operation_mode` 枚举 `modify` / `create`，`config_changes` 为 string；R-20261217-058 实测中文枚举与数组均存空，枚举值 + 字符串回显正常 | TOP 字段契约变化 | 重新核对后更新 3.5 |
+| 步骤配置可读性 | MCP `get_release_status` / `get_step_logs` 只返回步骤名、类型、状态，不返回 SQL / Nacos 配置内容；MCP 无删除步骤工具 | MCP 新增步骤详情 / 删除工具 | 新增后改为 MCP 自检，移除手动核对提醒 |
+| 步骤默认阶段 | MCP 新加的步骤落阶段 1，不接在最后阶段之后（R-20261217-058 实测） | 平台行为变化 | 更新 5.2 |
 | 基础包判据 | `get_library_build_rules` 返回规则 vs 「不是基础包（service_type=application）」 | 返回文案变化 | 以当前返回为准，更新 3.4 |
 | PingCode 字段 | `get_pingcode_task` 返回 `title`、`description`、`url` | 字段变化 | 更新 2.1 |
 | `release/*` 命名与创建时机 | 发版中心既定口径（从最新 main 创建、已有则复用） | 发版中心规则变化 | 回本仓库更新本工作流 |
