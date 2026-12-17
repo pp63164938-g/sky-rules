@@ -75,3 +75,45 @@ if (XxxQueryTypeEnum.CODE.getCode().equals(queryType)) {
 - 本次是否改了入参或出参。没改，不加版本 tag。
 - 版本号是否来自当前开发分支，或用户已确认。
 - 是否只写 `vx.x.x`，没有拼分类名。
+
+## 外部化配置项定义规范
+
+**核心原则**：新增或修改 Nacos 配置项（`@ConfigurationProperties`、`@Value`、`@ConditionalOnProperty` 等）时，前缀命名、字段名、默认值、是否必填必须先查现有配置和同类 Properties 后再定，禁止凭代码上下文自行拍板。配置中心是运行时唯一事实来源，代码里写的默认值只是兜底，不是依据。
+
+**适用场景**：新增 `@ConfigurationProperties` 类、给已有 Properties 加字段、在 Service 里用 `@Value` 取值、新增 Nacos data_id。
+
+**触发信号**：准备写 `@ConfigurationProperties(prefix = "...")`、准备给配置类加字段、准备在 `bootstrap.yml` 加 `shared-configs`。
+
+**硬性红线**：
+
+- 禁止未读现有 Nacos 配置就定义配置项。至少要知道：该服务现有 data_id 里同一前缀下已有什么、命名是 kebab-case 还是 camelCase、有没有已被占用的 key。
+- 禁止凭「这个默认值看起来合理」就写死默认值。默认值必须有来源：产品确认、历史配置、或同项目同类配置的惯例；三者都没有时先问用户。
+- 禁止用代码里的默认值反推线上配置。上线前 Nacos 没配、走默认值，不代表线上就该是这个值；确认线上要不要配是独立决策，必须单独问。
+
+**正确做法**：
+
+1. 先读配置中心：`sky_nacos_get_config` 读目标 data_id；读不到（404 / 连接不对）时，明确告诉用户「读不到 xx 配置，无法确认现有 key」，停下等用户决定，禁止跳过这步直接写代码。
+2. 再看同类：grep 项目里其他 `@ConfigurationProperties`，对齐前缀层级、字段命名风格、默认值写法。
+3. 字段定义完成后，交付时单独列出「新增配置项」清单：前缀、字段、默认值、每个默认值的来源；来源是「自己定的」必须标注并说明理由，让用户能一眼否决。
+4. 发布时 Nacos 步骤的内容必须来自「现有配置 + 本次增量」，禁止从代码默认值生成完整配置段。增量模式下也必须先读到现有值才能写 `config_changes`。
+
+**代码示例**：
+
+```java
+// ❌ 禁止 - 没读 Nacos，前缀和默认值都是自己拍的
+@ConfigurationProperties(prefix = "xxx.mail")
+public class XxxMailProperties {
+    private Long intervalMs = 1_000L;  // 为什么是 1000？没依据
+}
+
+// ✅ 正确 - 交付时标注来源，让用户能否决
+// 新增配置项（前缀 xxx.mail，来源：Nacos 现有 xxx.sms 前缀类推）
+// - intervalMs=1000：自己定的，参考 xxx.sms.interval 的 500，邮件比短信慢一倍
+// - enabled=true：产品确认上线即开启
+```
+
+**判断标准**：
+
+- 新增配置项的前缀、字段名、默认值，能否每个都说出「来自哪里」。
+- 读不到 Nacos 时，是停下来告诉用户，还是跳过继续写。
+- 发布单的 Nacos 步骤，是基于现有配置增量，还是从代码默认值生成。
