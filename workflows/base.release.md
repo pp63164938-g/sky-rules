@@ -30,7 +30,7 @@ allow_implicit_invocation: false
 - 合并返回代码冲突时立即停在当前阶段，输出冲突的源分支 → 目标分支和 MR 链接，提醒用户先在 GitLab 解决；禁止重试合并或绕过。
 - 生产目标分支（`main`）的 MR 只创建不合并；必须用户看过链接并再次明确确认后，才调用合并。
 - 发布单链接只用 `https://top.tyhdev.com/releases/{发布单 ID}` 由创建返回的 ID 拼出，禁止猜测其他路径或由单号反推。
-- 用户说「不发起审批 / 只建单」时，流程止于准备中状态并交付链接，禁止调用提交。
+- 发布单默认只建单不提交，建单后停在准备中并交付链接；禁止把「提交还是只建单」作为待确认项问用户。只有用户明确说「提交 / 发起审批」时才调用 `submit_release`。
 - 有任何不确定（服务找不到、分支不存在、环境歧义、多候选工程）必须立刻问用户，禁止猜。
 - 每个写操作执行前复核目标与确认单一致；不一致时停下重新出确认单。
 
@@ -117,7 +117,7 @@ allow_implicit_invocation: false
 - 发布描述：（必填，至少 5 个字）
 - 是否涉及 SQL / Nacos：有 / 无 / 不确定
 - 计划执行时间：（默认次日 09:15；MCP 不支持定时，需在网页设置）
-- 是否提交审批：提交 / 只建单不提交
+- 是否提交审批：默认只建单不提交；需要提交时才填「提交」
 ```
 
 ## 3. 阶段一：只读核验（草稿）
@@ -180,6 +180,7 @@ allow_implicit_invocation: false
 - 命中映射的变更直接按线上写法生成，不再逐项问用户；但未命中映射、且无法从工具或上下文确认的差异，按 2.2 确定式列出「测试是这样 / 线上我打算这样」让用户确认，禁止自行猜测线上值。
 - 线上库连接名：优先查上表映射；映射没有的用 `list_connections(type=mysql)` 按库名匹配；都拿不到才问用户。禁止由测试连接名类推生产连接名。Nacos 实例名同理，按 `list_connections(type=nacos)` 取。
 - SQL 正文（含 `trigger_next_time` 的计算方式）属于业务内容，由用户提供或确认，本工作流只负责环境差异映射，不沉淀业务 SQL 写法。
+- 给用户的 SQL、连接名、操作步骤中的库名、表名、字段名、key 名，要么来自用户口述 / 工具返回 / 映射表，要么在确认单里显性标「未验证」；同一值猜错两次必须停下问用户（见 `rules/common/15-verified-facts.md`）。
 
 ### 3.6 差异与冲突预检
 
@@ -221,7 +222,7 @@ allow_implicit_invocation: false
    依据：get_service_detail 返回各服务均未配置 env-A
 5. **范围**：合并 n 个工程（基础包 m 个）→ 建 1 张单：部署 n 个服务 + SQL m 条 — 已定
    依据：…
-6. **需要你拍板**：连接名 / 是否提交 / 疑似 SQL 是否纳入 — 待确认
+6. **需要你拍板**：连接名 / 疑似 SQL 是否纳入 — 待确认
 
 ## 分支合并（more-tool）
 | 工程 | 类型 | 阶段 | 源 → 目标 | 差异 | 预期动作 |
@@ -246,7 +247,7 @@ allow_implicit_invocation: false
    ⚠️ 线上与测试不同：${MYSQL_08_ADDRESS} 等变量已替换为具体值（线上不读 common）
 - 已有准备中发布单：无 → 新建
    依据：list_releases(status=preparing) 同环境同标题无命中
-- 提交策略：只建单 — 待确认
+- 提交策略：只建单不提交，交付链接后由你在网页决定 — 默认
 
 ## 阻断与待确认
 - 未注册服务 / 分支不被环境允许 / 仅合并无部署 / 疑似 SQL 或 Nacos / 代码冲突：无则写「无」
@@ -254,6 +255,7 @@ allow_implicit_invocation: false
 ## 执行后将产生的写操作
 1. …
 2. …
+N. create_custom_release + 逐步 add_release_step → 输出发布单链接
 
 回复「确认执行」按以上内容执行；需要调整直接说，我更新草稿后重新出确认单。
 ```
@@ -289,8 +291,8 @@ allow_implicit_invocation: false
 2. 逐个**普通服务** `add_release_step`（`deploy_service`，`service` / `environment` / `branch`），每个步骤写该服务自己的环境；平台会自动为每个服务注入前置构建镜像步骤。基础包不加。多环境同单是平台已验证的正常形态，按此直接建，不做拆单。
 3. 确认单里的 SQL / Nacos 步骤：`add_release_step`（`sql_release` / `nacos_config`），参数按 3.5 收集结果。
 4. 在已有发布单上调整时：新增用 `add_release_step`，改参数用 `update_step_config`，不多建单。
-5. 用户选「提交审批」时 `submit_release`；选「只建单」时不提交。生产环境提交后进入审批流，非生产进入创建者确认。
-6. 发布单链接：`https://top.tyhdev.com/releases/{ID}`。
+5. 默认不调用 `submit_release`，单子停在准备中；只有用户明确说「提交 / 发起审批」时才提交。生产环境提交后进入审批流，非生产进入创建者确认。
+6. 建单完成后立即输出发布单链接 `https://top.tyhdev.com/releases/{ID}`，作为交付第一项；禁止建完单不给链接。
 
 MCP 工具 `create_custom_release` 未暴露 `scheduled_at`（TOP 后端支持，网页可设）；确认单里的时间只能由用户在网页补设，或到点由用户确认后手动提交，交付时必须说明。TOP MCP 补上该参数后，本步改为直接传入。
 
