@@ -61,6 +61,7 @@ alwaysApply: true
 | 修 bug / 加兜底 / 防御性代码 | `rules/common/10-workflow.md`「修复必须治本，兜底必须显性且有据」 |
 | 给用户 SQL / 命令 / 操作步骤 | `rules/common/15-verified-facts.md`；表名、字段名、ID、key 名要么查证要么标注未验证，猜错两次必须停 |
 | 查证收口 / 任务看起来停在半截 | `查证收口与回合可见性门禁` |
+| 参考第三方系统做功能 / 对齐 X / 「怎么老是漏」 | `rules/common/70-reference-audit.md`：先拉接口全量 + 字段全量 + 功能全量三张表，禁止截图驱动 |
 | Kunlun 页面生成 | `kl-gen-page`、`组件 / 函数 / Hook 使用前查证规范`、`CSS/SCSS 样式规范` |
 | 菜单与权限管理 | `kl-menu-manage`、`Git 操作规范` |
 | i18n 翻译 | `i18n 翻译规范`、`i18n 文件扩展规范（通用）` |
