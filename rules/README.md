@@ -41,6 +41,7 @@
 | `frontend/50-i18n.md` | 前端 i18n 翻译规范 | 禁止自动翻译、i18n key 扩展、语言文件扩展与 HTML 样式限制 |
 | `frontend/60-icon.md` | 前端 Icon 使用规范 | Icon 来源、使用方式查证、临时 Icon 标记 |
 | `frontend/70-vue-file-header.md` | 前端 Vue 注释规范 | Vue 组件业务说明注释、文件头部注释、HTML/Vue 模板注释 |
+| `frontend/80-reference-ux-parity.md` | 参照系统的体验不能只搬壳 | 搬功能时对照参照系统的视觉层次，日志至少三级色、列表两级、卡片三层 |
 | `enterprise/sky/backend/10-service-api-contract.md` | sky 后端接口契约与服务分层 | 服务端接口契约、DTO、Controller / Service 分层、响应结构和错误码 |
 | `enterprise/sky/backend/20-data-persistence.md` | sky 后端数据持久化与事务 | 数据库结构、Migration、SQL / ORM、事务、幂等和数据一致性 |
 | `enterprise/sky/backend/30-auth-permission-security.md` | sky 后端鉴权权限与安全边界 | 服务端鉴权、权限校验、资源归属、租户隔离和敏感信息保护 |
