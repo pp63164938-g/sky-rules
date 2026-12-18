@@ -41,6 +41,11 @@
       "title": "全栈测试、迁移与发布",
       "description": "前后端分层验证、契约测试、数据库迁移、兼容发布、回滚和交付验收"
     },
+      {
+        "path": "common/70-reference-audit.md",
+        "title": "对照第三方系统的全量盘点",
+        "description": "参考外部系统做功能时先拉接口全量 + 字段全量 + 功能全量三张表，禁止截图驱动逐项对；表进仓库、脚本可重跑"
+      },
     {
       "path": "lang/js-ts.md",
       "title": "JS/TS 语言规范",
