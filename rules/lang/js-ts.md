@@ -735,6 +735,32 @@ return null
 
 ## 相等运算符选择规范
 
+## 正则分段渲染：用游标，不用 rest 切片 + matchAll
+
+**核心原则**：把一段文本按正则切成「普通文本 + 高亮片段」时，**必须在原字符串上用游标推进**，禁止一边 `matchAll` 一边 `rest = rest.slice(...)`——迭代器的 `match.index` 是原字符串的索引，`rest` 变了它不变，会把后面的内容重复输出。
+
+```ts
+// ❌ 禁止 - 迭代器和 rest 脱节，数字会输出两遍（「已等待 31s1231s」）
+let rest = text
+for (const match of rest.matchAll(pattern)) {
+  parts.push(rest.slice(0, match.index)) // match.index 是原字符串的，不是 rest 的
+  parts.push(<span>{match[0]}</span>)
+  rest = rest.slice(match.index! + match[0].length) // 越切越乱
+}
+
+// ✅ 正确 - 在原文上收集所有匹配，游标顺序推进
+let cursor = 0
+for (const match of text.matchAll(pattern)) {
+  const start = match.index ?? 0
+  if (start > cursor) parts.push(text.slice(cursor, start))
+  cursor = start + match[0].length
+  parts.push(<span key={start}>{match[0]}</span>)
+}
+if (cursor < text.length) parts.push(text.slice(cursor))
+```
+
+## 相等运算符选择规范
+
 **核心原则**：JavaScript / TypeScript 默认使用 `===` 和 `!==`。`==`、`!=` 只有在明确需要抽象相等语义时才允许使用，禁止用宽松比较掩盖类型不确定。
 
 - 类型已确认时，必须使用严格相等。
