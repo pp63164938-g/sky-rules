@@ -14,6 +14,8 @@ allow_implicit_invocation: false
 ## 0. 最高优先级原则
 
 - 所有沟通、核验和确认单都是草稿；在用户对「发布确认单」明确回复确认之前，禁止执行任何写操作：禁止创建分支、创建或合并 MR、触发基础包构建、创建发布单、添加步骤、提交审批。
+- 存量发布单一律不修改：凡不是本次流程新建的单，不论创建人是谁（包括当前用户自己以前建的），都禁止增删改步骤、提交、取消，哪怕平台放行也不动。存量单只读，仅供对照；需要变更时新建一张。
+- 每一次写操作都必须单独获得授权。用户对确认单的「确认执行」只覆盖该确认单里列出的那批操作；本次新建的单后续再增删改任何步骤、提交或取消，必须重新出确认单并重新确认，上一次确认不延续。
 - 本工作流全程只允许通过 MCP 工具操作远端分支（`create_branch` / `create_merge_request` / `merge_merge_request`）；禁止在本地仓库执行 `git merge` / `git rebase` / `git cherry-pick` / `git reset` / `git push --force`。本地 git 只允许只读命令（`git log` / `git diff` / `git branch` / `git fetch`）。需要 cherry-pick 或回退分支时，必须输出完整命令让用户确认后由用户执行，或在用户明确授权后逐条执行并在每条前复述目标分支和预期结果。
 - 发现开发分支基线不是目标环境默认分支（如 `feature/*` 从 `develop` 切出但目标是 `main`）时，在确认单「阻断与待确认」里单列「分支含 N 个非本次需求的提交，不能直接合并」，给出 cherry-pick 方案，等用户拍板；禁止自行处理。
 - 「可以 / 继续 / 按你的建议」只有在上一条回复已经完整输出发布确认单并询问是否执行时，才可视为执行授权；上一条只是信息收集、问题讨论或草稿局部调整时，只能视为继续补充草稿。
@@ -30,7 +32,7 @@ allow_implicit_invocation: false
 - MCP 无法回读 SQL / Nacos 步骤的配置内容（data_id、变更值、SQL 正文），只能看步骤名和顺序。含 SQL / Nacos 步骤的发布单，交付时必须提醒用户在网页打开这两个步骤核对内容；禁止声称已核对。
 - 计划执行时间默认次日 09:15（Asia/Shanghai）。TOP 后端支持 `scheduled_at`，但 MCP 工具 `create_custom_release` 未暴露该参数，建出的单为默认时间；必须写入确认单和描述，交付时提醒用户在网页补设或到点手动提交。
 - 任一服务未注册、未配置目标环境或分支不被允许时，该服务不得进入执行；禁止静默跳过，必须在确认单和交付里单列。
-- 已存在可复用的准备中发布单时，优先在原单上增补或调整步骤，禁止随意另起新单；用户明确要求新建时才新建。
+- 一律新建发布单，不复用任何存量准备中单。
 - 合并返回代码冲突时立即停在当前阶段，输出冲突的源分支 → 目标分支和 MR 链接，提醒用户先在 GitLab 解决；禁止重试合并或绕过。
 - 生产目标分支（`main`）的 MR 只创建不合并；必须用户看过链接并再次明确确认后，才调用合并。
 - 发布单链接只用 `https://top.tyhdev.com/releases/{发布单 ID}` 由创建返回的 ID 拼出，禁止猜测其他路径或由单号反推。
@@ -195,7 +197,7 @@ allow_implicit_invocation: false
 
 ### 3.7 已有发布单检查
 
-- `list_releases(status=preparing)` 查同环境、同标题或同版本号的准备中发布单；命中则在确认单写明「将在 R-xxx 基础上调整」，并把现有步骤列出来。
+- `list_releases(status=preparing)` 查同环境、同标题或同版本号的准备中发布单；命中只在确认单提示「存在同主题存量单 R-xxx（创建人 xxx），本次不复用」，并把它的步骤列出来供用户对照，避免重复建单。
 - 不带状态查列表默认不含准备中单，必须显式传 `preparing`。
 
 ### 3.8 阶段编排
@@ -264,8 +266,8 @@ TOP 发布单同阶段内步骤并发、不同阶段串行（R-20261209-329 实�
 - Nacos 步骤（有时）：
    依据：来自用户提供的 yaml
    ⚠️ 线上与测试不同：${MYSQL_08_ADDRESS} 等变量已替换为具体值（线上不读 common）
-- 已有准备中发布单：无 → 新建
-   依据：list_releases(status=preparing) 同环境同标题无命中
+ - 存量同主题单：无 / 有 R-xxx（创建人 xxx，只读对照，不复用）→ 本次新建
+   依据：list_releases(status=preparing) 同环境同标题查询结果
 - 提交策略：只建单不提交，交付链接后由你在网页决定 — 默认
 
 ## 阻断与待确认
@@ -309,7 +311,7 @@ N. create_custom_release + 逐步 add_release_step → 输出发布单链接
 1. `create_custom_release`（标题、主环境 key、描述）→ 记下返回的 ID 和单号。主环境取服务数最多的那个；MCP 头部只接受单环境，不影响步骤各自带环境。
 2. 按 3.8 的顺序加步骤（SQL / Nacos → 后端 → 前端），保持步骤顺序正确。MCP 当前只能建单阶段：无 `create_stage`、`get_release_status` 不返回 `stage_id`、`update_step_config` 不能改阶段、无删除步骤工具，所有步骤落阶段 1。交付时明确告知用户：需在网页按确认单的阶段划分手动分组。
 3. 每个部署步骤写该服务自己的 `environment` / `branch`；平台自动注入前置构建镜像和前端刷新 CDN。基础包不加。多环境同单是平台已验证的正常形态，按此直接建，不做拆单。
-4. 在已有发布单上调整时：新增用 `add_release_step`，改参数用 `update_step_config`，不多建单。
+4. 禁止对存量单调用 `add_release_step` / `update_step_config` / `submit_release` / `cancel_release`。本次新建的单若需追加或修改，重新出确认单并再次获得授权后才动。
 5. 默认不调用 `submit_release`，单子停在准备中；只有用户明确说「提交 / 发起审批」时才提交。生产环境提交后进入审批流，非生产进入创建者确认。
 6. 建单完成后立即输出发布单链接 `https://top.tyhdev.com/releases/{ID}`，作为交付第一项；禁止建完单不给链接。
 
@@ -360,6 +362,7 @@ http://gitlab.praise.com/…/-/merge_requests/2376
 | 环境允许分支模式 | `list_environments` 实时返回 | 模式变化 | 每次都实时查，不写死 |
 | 环境到默认分支映射 | more-tool `create_merge_requests` 目标分支定义；基础包规则 `develop→test`、`main→prod`、`integration→dev` 同口径 | 工具参数变化 | 以工具当前契约为准，更新本表 |
 | 多环境同单 | TOP 网页「目标环境（可多选）」+「生产与非生产不能混选」；MCP 路径已实证：R-20261217-058 头部 skyline-kunlun-prod，步骤级 environment 写 itnio-prod 平台放行，头部自动显示两个环境 | MCP 契约变化 | 直接按多环境建，无需回退 |
+| 存量单保护 | 平台对非创建人加节点会拒绝（R-20261221-003 实证），但对创建人自己的存量单放行；本规则不依赖平台拦截，存量单一律只读 | 用户明确放开存量单修改 | 更新第 0 节与 3.7 |
 | 阶段编排 | TOP 同阶段并发、跨阶段串行；前端部署后自动注入刷新 CDN（R-20261209-329 实证）；MCP 只能建单阶段：无 create_stage、不返回 stage_id、不能改阶段、不能删步骤 | MCP 新增阶段创建 / 读取 / 移动 / 删除工具 | 新增后 5.2 改为直接按阶段建，移除网页分组提醒 |
 | 复制格式 | more-tool `web/src/utils/named-link-clipboard.ts` 的 message 格式：`name\nvalue`，项间空行，URL 去重 | 该文件格式变化 | 重新读取该文件并更新 6 |
 | Nacos 步骤字段格式 | more-tool `types/release-platform.ts` 对齐 TOP：`operation_mode` 枚举 `modify` / `create`，`config_changes` 为 string；R-20261217-058 实测中文枚举与数组均存空，枚举值 + 字符串回显正常 | TOP 字段契约变化 | 重新核对后更新 3.5 |
