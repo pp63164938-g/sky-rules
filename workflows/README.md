@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | `base.*.md` | 跨项目通用工作流 | `base.docs.md`、`base.update-rules.md` |
 | `kl.*.md` | Kunlun 项目专属工作流 | `kl.gen-page.md`、`kl.menu-manage.md` |
+| `sky.*.md` | sky 企业专属工作流（跨项目但绑定 sky 企业平台，如 TOP 发布） | `sky.release.md` |
 | `tool.*.md` | 可跨项目复用的工具配置、接入和排障工作流 | `tool.ccswitch.md` |
 
 同步到 Codex、Claude Code 和 DeepSeek Harness Skills 时，文件名中的 `.` 会转换为 `-`，例如 `base.update-rules.md` 对应 `base-update-rules`。
@@ -110,7 +111,7 @@ allow_implicit_invocation: false
 | 生成 Kunlun 页面 | `kl.gen-page.md` |
 | 管理 Kunlun 菜单权限 | `kl.menu-manage.md` |
 | 生成提交信息并提交 | `base.git-commit-message.md` |
-| 用户显式调用后，输入 PingCode / 版本号，合并分支并创建 TOP 发布单，走完线上 / 测试 / 开发的发布全流程 | `base.release.md` |
+| 用户显式调用后，输入 PingCode / 版本号，合并分支并创建 TOP 发布单，走完线上 / 测试 / 开发的发布全流程 | `sky.release.md` |
 | i18n 翻译处理 | `base.i18n.md` |
 | 参考已有配置同步新增或编辑、切换、定位、修复、验证或复盘 CC Switch Codex 供应商问题 | `tool.ccswitch.md` |
 

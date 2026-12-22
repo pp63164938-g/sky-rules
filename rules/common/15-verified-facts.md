@@ -21,7 +21,7 @@
   - 操作本身需要用户身份（如登录态、审批）
   - 用户明确要求自己执行
 - **让用户执行操作时，先确认自己做不到**：给用户「去执行 xx」之前，先问自己「这件事我能不能用 MCP 或命令行做」。能做就自己做，结果直接给用户。
-- 给事实性值之前，按优先级查证：MCP（如 `sky_mysql_describe_table`、`sky_mysql_list_tables`）> 源码（`@TableName`、`@TableField`、常量定义）> 配置文件 > 问用户。
+- 给事实性值之前，按优先级查证：MCP（数据库、配置、日志类工具，具体工具名以当前企业 / 项目可用的 MCP 为准）> 源码（ORM 表名注解、字段注解、常量定义）> 配置文件 > 问用户。
 - 查不到时，在值旁边标注「未验证」，并给出验证方法。例如：
   ```sql
   -- 字段名未验证，执行前先 DESC kunlun_xxx.srm_xxx 确认
@@ -35,17 +35,17 @@
 
 ```markdown
 ❌ 禁止 - 字段名凭印象写，用户执行报错
-在 mysql-13 执行：
-SELECT contact_email, status FROM sos_tvs.tvs_user WHERE supplier_id = 11003055;
+在 xxx 库执行：
+SELECT 业务字段A, 业务字段B FROM 业务库.业务表 WHERE 业务ID = xxx;
 
 ✅ 正确 - 先查结构，或标注未验证
-在 mysql-13 先执行：
-DESC sos_tvs.tvs_user;
+在 xxx 库先执行：
+DESC 业务库.业务表;
 确认列名后再写查询。如果列名与预期不同，以 DESC 结果为准。
 
 或者：
 -- 列名未验证（凭印象写的，可能不对）
-SELECT TODO确认列名 FROM sos_tvs.tvs_user WHERE supplier_id = 11003055;
+SELECT TODO确认列名 FROM 业务库.业务表 WHERE 业务ID = xxx;
 ```
 
 **判断标准**：

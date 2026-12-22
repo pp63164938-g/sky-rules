@@ -31,7 +31,7 @@ UPDATE_RULES_WORKFLOW = WORKFLOWS_DIR / "base.update-rules.md"
 PROJECT_CONTEXT_WORKFLOW = WORKFLOWS_DIR / "base.project-context.md"
 REQUIREMENT_DEV_CLOSED_LOOP_WORKFLOW = WORKFLOWS_DIR / "base.requirement-dev-closed-loop.md"
 PINGCODE_FIX_BUG_WORKFLOW = WORKFLOWS_DIR / "base.pingcode-fix-bug.md"
-RELEASE_WORKFLOW = WORKFLOWS_DIR / "base.release.md"
+RELEASE_WORKFLOW = WORKFLOWS_DIR / "sky.release.md"
 KL_GEN_PAGE_WORKFLOW = WORKFLOWS_DIR / "kl.gen-page.md"
 SYNC_SCRIPT = ROOT / "sync-workflows.py"
 SYNC_TARGETS_EXAMPLE = ROOT / "sync-targets.example.json"
@@ -656,11 +656,11 @@ def check_index_files(entries: list[dict[str, str]]) -> None:
     ]
     if missing_release_markers:
         STATE.fail(
-            "base.release.md 缺少仅显式调用与确认门禁约束: "
+            "sky.release.md 缺少仅显式调用与确认门禁约束: "
             + ", ".join(missing_release_markers)
         )
     else:
-        STATE.ok("base.release.md 已限制为用户显式调用并包含发布确认门禁与基础包约束")
+        STATE.ok("sky.release.md 已限制为用户显式调用并包含发布确认门禁与基础包约束")
 
 
 def split_frontmatter(text: str) -> tuple[dict[str, str], str]:

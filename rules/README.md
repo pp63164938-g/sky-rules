@@ -73,7 +73,7 @@
 | sky 后端、sky 多版本本地联调、基础包变更 | `enterprise/sky/backend/` | 来源是 sky 企业规范或 sky 项目实践；先读 `enterprise/sky/README.md` |
 | 新增其他企业规范 | `enterprise/<企业标识>/` | 先读 `enterprise/README.md`，禁止写入个人规则目录 |
 | 项目专属补充 | `projects/*.md` | 只服务某个项目，不应污染通用规则 |
-| 具体工作步骤 | `workflows/base.*.md` 或 `workflows/kl.*.md` | 更像流程，不是单条规则 |
+| 具体工作步骤 | `workflows/base.*.md`、`workflows/kl.*.md` 或 `workflows/sky.*.md` | 更像流程，不是单条规则；绑定 sky 企业平台的进 `sky.*` |
 
 ## 规范来源与冲突优先级
 
