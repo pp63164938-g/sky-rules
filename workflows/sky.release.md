@@ -25,7 +25,7 @@ allow_implicit_invocation: false
 - 同一类别的多个环境必须合在同一张发布单：多个生产环境（不同云商 / 项目）或多个非生产环境各合一张，禁止按环境拆成多张单；只有生产与非生产同时存在时才拆。
 - 环境允许分支模式以 `list_environments` 实时返回为准；分支不匹配时在确认单里标红并停止，禁止先建步骤再寄希望于提交时通过。
 - 基础包只参与合并，不进发布单：基础包合并到目标分支后由平台自动构建，发布单里只放普通服务的部署步骤。
-- 发布单步骤按阶段编排：同阶段并发、不同阶段串行。阶段顺序固定为 ① SQL / Nacos → ② 后端服务部署 → ③ 前端 UI 服务部署（含刷新 CDN）。MCP 当前只能建单阶段（无 create_stage、读不到 stage_id、改不了已有步骤阶段），多阶段单需用户在网页按上述顺序手动分组；交付时必须说明这一点，禁止假装已分阶段。
+- 发布单步骤按阶段编排：同阶段并发、不同阶段串行。阶段顺序固定为 ① SQL / Nacos → ② 后端服务部署 → ③ 前端 UI 服务部署（含刷新 CDN）。MCP 通过 `create_release_stage` + `add_release_step(stage_id=…)` 直接建多阶段单；阶段只能追加在末尾、不能移动步骤，因此必须按 ①→②→③ 顺序建阶段并逐步填入，禁止先全建空阶段再填（空阶段不落库，R-20261222-161 实证）。
 - 有 PingCode 链接时，发布标题 = 工单标题原样（如 `【v4.1329.0】本地化开发票`，不拼接不改写），发布描述 = 工单链接。没有 PingCode 时描述才写一两句「改了什么」，取自用户口述。禁止把工程清单、SQL、Nacos、计划时间塞进描述。
 - 可直接复制的内容严格对齐 more-tool 公共函数 `named-link-clipboard.ts` 的 message 格式（名称一行、链接一行、项间空行、URL 去重）；名称只用工程名，禁止自创「名称 ！IID URL」单行格式。
 - SQL / Nacos 变更必须逐项检查：从工单描述、提交记录和用户说明扫描信号；命中或用户确认存在时才纳入发布单步骤。禁止凭空添加，也禁止静默忽略。
@@ -202,14 +202,14 @@ allow_implicit_invocation: false
 
 ### 3.8 阶段编排
 
-TOP 发布单同阶段内步骤并发、不同阶段串行（R-20261209-329 实证：阶段 1 的构建与 SQL 并行，阶段 2 等阶段 1 全部完成才开始）。目标划分如下，供确认单展示和用户在网页分组时对照：
+TOP 发布单同阶段内步骤并发、不同阶段串行（R-20261209-329 实证：阶段 1 的构建与 SQL 并行，阶段 2 等阶段 1 全部完成才开始）。目标划分如下，确认单按此标阶段号，执行时按此顺序建阶段：
 
 - 阶段 1：全部 SQL 与 Nacos 步骤。
 - 阶段 2：后端服务（服务名不含 `ui`，且非基础包）。
 - 阶段 3：前端服务（服务名含 `ui`，或 Dockerfile 路径在 `document/docker` 下）；部署后平台自动注入「刷新 CDN」步骤。
 - 前端判定优先级：服务名含 `ui` → 前端；只含 `web` 不含 `ui` → 后端；仍无法判定 → 问用户。
 - 同一服务只进一个阶段；基础包不进任何阶段。
-- 阶段划分写入确认单，每行标阶段号；MCP 建单时全部步骤落阶段 1，确认单需注明「需在网页按此分组」。
+- 阶段划分写入确认单，每行标阶段号；执行时按 5.2 用 MCP 直接建成多阶段。
 
 ## 4. 阶段二：发布确认单（确认门禁）
 
@@ -309,7 +309,12 @@ N. create_custom_release + 逐步 add_release_step → 输出发布单链接
 ### 5.2 创建发布单（TOP）
 
 1. `create_custom_release`（标题、主环境 key、描述）→ 记下返回的 ID 和单号。主环境取服务数最多的那个；MCP 头部只接受单环境，不影响步骤各自带环境。
-2. 按 3.8 的顺序加步骤（SQL / Nacos → 后端 → 前端），保持步骤顺序正确。MCP 当前只能建单阶段：无 `create_stage`、`get_release_status` 不返回 `stage_id`、`update_step_config` 不能改阶段、无删除步骤工具，所有步骤落阶段 1。交付时明确告知用户：需在网页按确认单的阶段划分手动分组。
+2. 按 3.8 的顺序建多阶段并用 `stage_id` 填步骤（R-20261222-161 实证）：
+   - 新建单自带 1 个阶段（阶段 1），`list_release_stages` 可读其 `stage_id`；阶段 1 / Nacos 步骤不传 `stage_id` 或传阶段 1 的 ID。
+   - 阶段 1 步骤加完后，`create_release_stage(label="后端部署")` → 立刻用返回的 `stage_id` 加后端部署步骤；加完再 `create_release_stage(label="前端部署")` → 加前端部署步骤。
+   - 禁止先连建多个空阶段再填：空阶段不落库（返回成功 + stage_id，但 `list_release_stages` 查不到，用该 ID 加步骤报「发布单没有阶段」）。
+   - 步骤不能跨阶段移动，同一服务在同一张单里不能重复部署；放错阶段只能 `delete_release_step`（部署步骤连带删构建）后往正确阶段重加。
+   - 若 `create_release_stage` 返回成功但阶段未落库，按 3.6 规则停下向用户报告，禁止反复重试或退回单阶段静默处理。
 3. 每个部署步骤写该服务自己的 `environment` / `branch`；平台自动注入前置构建镜像和前端刷新 CDN。基础包不加。多环境同单是平台已验证的正常形态，按此直接建，不做拆单。
 4. 禁止对存量单调用 `add_release_step` / `update_step_config` / `submit_release` / `cancel_release`。本次新建的单若需追加或修改，重新出确认单并再次获得授权后才动。
 5. 默认不调用 `submit_release`，单子停在准备中；只有用户明确说「提交 / 发起审批」时才提交。生产环境提交后进入审批流，非生产进入创建者确认。
@@ -363,11 +368,12 @@ http://gitlab.praise.com/…/-/merge_requests/2376
 | 环境到默认分支映射 | more-tool `create_merge_requests` 目标分支定义；基础包规则 `develop→test`、`main→prod`、`integration→dev` 同口径 | 工具参数变化 | 以工具当前契约为准，更新本表 |
 | 多环境同单 | TOP 网页「目标环境（可多选）」+「生产与非生产不能混选」；MCP 路径已实证：R-20261217-058 头部 skyline-kunlun-prod，步骤级 environment 写 itnio-prod 平台放行，头部自动显示两个环境 | MCP 契约变化 | 直接按多环境建，无需回退 |
 | 存量单保护 | 平台对非创建人加节点会拒绝（R-20261221-003 实证），但对创建人自己的存量单放行；本规则不依赖平台拦截，存量单一律只读 | 用户明确放开存量单修改 | 更新第 0 节与 3.7 |
-| 阶段编排 | TOP 同阶段并发、跨阶段串行；前端部署后自动注入刷新 CDN（R-20261209-329 实证）；MCP 只能建单阶段：无 create_stage、不返回 stage_id、不能改阶段、不能删步骤 | MCP 新增阶段创建 / 读取 / 移动 / 删除工具 | 新增后 5.2 改为直接按阶段建，移除网页分组提醒 |
+| 阶段编排 | TOP 同阶段并发、跨阶段串行；前端部署后自动注入刷新 CDN（R-20261209-329 实证）。MCP 已支持：`create_release_stage` 建阶段、`list_release_stages` 读 `stage_id`、`add_release_step(stage_id=…)` 指定落点（R-20261222-161 实证）；限制：阶段只能追加末尾、空阶段不落库、步骤不能跨阶段移动 | 平台行为变化 | 更新 5.2 |
 | 复制格式 | more-tool `web/src/utils/named-link-clipboard.ts` 的 message 格式：`name\nvalue`，项间空行，URL 去重 | 该文件格式变化 | 重新读取该文件并更新 6 |
 | Nacos 步骤字段格式 | more-tool `types/release-platform.ts` 对齐 TOP：`operation_mode` 枚举 `modify` / `create`，`config_changes` 为 string；R-20261217-058 实测中文枚举与数组均存空，枚举值 + 字符串回显正常 | TOP 字段契约变化 | 重新核对后更新 3.5 |
-| 步骤配置可读性 | MCP `get_release_status` / `get_step_logs` 只返回步骤名、类型、状态，不返回 SQL / Nacos 配置内容；MCP 无删除步骤工具 | MCP 新增步骤详情 / 删除工具 | 新增后改为 MCP 自检，移除手动核对提醒 |
-| 步骤默认阶段 | MCP 新加的步骤落阶段 1，不接在最后阶段之后（R-20261217-058 实测） | 平台行为变化 | 更新 5.2 |
+| 步骤配置可读性 | MCP `get_release_status` / `list_release_stages` / `get_step_logs` 只返回步骤名、类型、状态、ID，不返回 SQL / Nacos 配置内容；`update_step_config` 可改 branch / environment 但改后同样读不回 | MCP 新增步骤详情工具 | 新增后改为 MCP 自检，移除手动核对提醒 |
+| 步骤删除 | `delete_release_step` 可删准备中单的步骤，部署步骤连带删除其构建步骤；不可恢复，仅阶段创建者可操作 | 平台行为变化 | 更新 5.2 |
+| 步骤默认阶段 | MCP 新加的步骤不传 `stage_id` 时落阶段 1，不接在最后阶段之后（R-20261217-058 实测）；多阶段单必须逐步骤传 `stage_id` | 平台行为变化 | 更新 5.2 |
 | 基础包判据 | `get_library_build_rules` 返回规则 vs 「不是基础包（service_type=application）」 | 返回文案变化 | 以当前返回为准，更新 3.4 |
 | PingCode 字段 | `get_pingcode_task` 返回 `title`、`description`、`url` | 字段变化 | 更新 2.1 |
 | `release/*` 命名与创建时机 | 发版中心既定口径（从最新 main 创建、已有则复用） | 发版中心规则变化 | 回本仓库更新本工作流 |
