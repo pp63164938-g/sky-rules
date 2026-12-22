@@ -12,6 +12,11 @@ import sys
 from pathlib import Path
 from typing import Any
 
+# Windows 控制台默认 GBK，中文输出会乱码；强制 UTF-8（Python 3.7+）。
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
 
 ROOT = Path(__file__).resolve().parents[1]
 HOME = Path.home().resolve()

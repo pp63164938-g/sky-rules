@@ -48,6 +48,7 @@ sky-rules/
 2. **装 Python**：见上方「前置依赖」，确认 `python --version` 正常。
 3. **体检**：进入仓库目录跑 `python sync-workflows.py --doctor`。它会逐项报告源文件、各编辑器目标路径、是否可写；未安装的编辑器会自动 SKIP，不影响。看到「OK 当前电脑可以执行同步」即可继续。
 4. **同步**：`python sync-workflows.py --no-git`。完成后重启对应编辑器/插件生效。
+5. **（可选）启用自动同步**：`git config core.hooksPath scripts`。之后每次 `git pull` 拉到更新会自动跑一次同步，省去手动执行；hook 失败只警告不阻断 pull。不启用则每次 `git pull` 后手动跑第 4 步。
 
 > 说明：`~/.sky-rules/local.json`（记录本机仓库路径）由脚本**首次运行时自动创建并回写**，无需手动填写；它和 `sync-targets.local.json`（本机私有同步目标）都不纳入 Git，属于每台机器的本地配置。公共规则与工作流随 Git 同步，`git pull` 即可获取他人更新，再跑一次同步落到本机编辑器。
 
@@ -120,6 +121,7 @@ sky-rules/
 | **规则仓库自检（推荐每次规则变更后执行）** | - | `python scripts/check-rules.py` |
 | **强制预创建全部默认目标** | - | `python sync-workflows.py --no-git --include-missing-targets` |
 | **跳过同步脚本内置自检（仅排障时使用）** | - | `python sync-workflows.py --no-git --skip-rules-check` |
+| **启用 git pull 后自动同步（可选）** | - | `git config core.hooksPath scripts` |
 
 **同步内容：**
 

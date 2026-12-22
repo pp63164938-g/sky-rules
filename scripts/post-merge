@@ -1,0 +1,43 @@
+#!/bin/sh
+# sky-rules post-merge hook: git pull / merge 后自动同步到本机编辑器。
+#
+# 启用（仓库根目录执行一次）：git config core.hooksPath scripts
+#
+# 设计约束：
+# - 只做同步，不做 git 写操作（--no-git）
+# - 任何失败只打印警告，不阻断 pull 本身；退出码恒为 0
+# - 不假设 Python 命令名：依次尝试 python / python3 / py，必须能真正执行 --version 才算可用
+#   （Windows 的 python3 常是应用商店占位别名，命令存在但跑不出任何输出）
+
+repo_root="$(git rev-parse --show-toplevel 2>/dev/null)"
+if [ -z "$repo_root" ]; then
+    echo "[sky-rules post-merge] SKIP: 无法定位仓库根目录" >&2
+    exit 0
+fi
+
+sync_script="$repo_root/sync-workflows.py"
+if [ ! -f "$sync_script" ]; then
+    echo "[sky-rules post-merge] SKIP: 未找到 $sync_script" >&2
+    exit 0
+fi
+
+py=""
+for candidate in python python3 py; do
+    if command -v "$candidate" >/dev/null 2>&1 && "$candidate" --version >/dev/null 2>&1; then
+        py="$candidate"
+        break
+    fi
+done
+if [ -z "$py" ]; then
+    echo "[sky-rules post-merge] SKIP: 未找到可用的 Python，请手动执行 python sync-workflows.py --no-git" >&2
+    exit 0
+fi
+
+echo "[sky-rules post-merge] 检测到拉取更新，自动同步到编辑器..."
+cd "$repo_root" || exit 0
+if "$py" "$sync_script" --no-git; then
+    echo "[sky-rules post-merge] 同步完成，重启编辑器/插件即可生效。"
+else
+    echo "[sky-rules post-merge] WARN: 同步失败，请手动执行: $py sync-workflows.py --no-git" >&2
+fi
+exit 0

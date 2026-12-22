@@ -76,6 +76,8 @@ python3 sync-workflows.py --no-git
 python3 scripts/check-rules.py
 ```
 
+可选自动同步：`git config core.hooksPath scripts` 启用 `scripts/post-merge`，之后 `git pull` 拉到更新会自动执行 `sync-workflows.py --no-git`；hook 失败只警告不阻断 pull。未启用时仍需在 `git pull` 后手动同步。
+
 同步后需要说明：
 
 - 全局规则是否同步到 Codex `~/.codex/AGENTS.md`、Antigravity `~/.gemini/GEMINI.md`、Windsurf `~/.codeium/windsurf/memories/global_rules.md`、DeepSeek Harness `~/.dsh/AGENTS.md`；这些文件只承载常驻入口和 P0 红线。
