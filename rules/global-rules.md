@@ -60,6 +60,7 @@ alwaysApply: true
 | 通用开发边界 / 需求读取 / Git / 终端验证 | `rules/common/` 对应规则、`禁止自行发散`、`代码生成后全局规范自检门禁` |
 | 修 bug / 加兜底 / 防御性代码 | `rules/common/10-workflow.md`「修复必须治本，兜底必须显性且有据」 |
 | 排查「是谁拒了 / 谁错了 / 谁拦了」 | `rules/common/10-workflow.md`「归因必须有直接证据，禁止用上下文线索推责任方」 |
+| 对结论 / 交付结果再三复核 | `base-verify-result`；每轮换角度，直到连续一轮无新发现 |
 | 给用户 SQL / 命令 / 操作步骤 | `rules/common/15-verified-facts.md`；表名、字段名、ID、key 名要么查证要么标注未验证，猜错两次必须停 |
 | 查证收口 / 任务看起来停在半截 | `查证收口与回合可见性门禁` |
 | 参考第三方系统做功能 / 对齐 X / 「怎么老是漏」 | `rules/common/70-reference-audit.md`：先拉接口全量 + 字段全量 + 功能全量三张表，禁止截图驱动 |

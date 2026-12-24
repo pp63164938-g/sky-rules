@@ -111,6 +111,7 @@ allow_implicit_invocation: false
 | 生成 Kunlun 页面 | `kl.gen-page.md` |
 | 管理 Kunlun 菜单权限 | `kl.menu-manage.md` |
 | 生成提交信息并提交 | `base.git-commit-message.md` |
+| 用户显式调用后，对排查结论 / 代码交付 / 修复结果反复复核直到收敛，每轮换一个角度 | `base.verify-result.md` |
 | 用户显式调用后，输入 PingCode / 版本号，合并分支并创建 TOP 发布单，走完线上 / 测试 / 开发的发布全流程 | `sky.release.md` |
 | 用户显式调用后，按固定链路排查 sky 系线上 / 测试环境已发生问题，先查入口地图再推理 | `sky.troubleshoot.md`、`references/sky-troubleshoot--map.md`、`references/sky-troubleshoot--rules.md` |
 | i18n 翻译处理 | `base.i18n.md` |
