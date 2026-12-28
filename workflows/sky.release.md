@@ -325,6 +325,7 @@ N. create_custom_release + 逐步 add_release_step → 输出发布单链接
 4. 禁止对存量单调用 `add_release_step` / `update_step_config` / `submit_release` / `cancel_release`。本次新建的单若需追加或修改，重新出确认单并再次获得授权后才动。
 5. 默认不调用 `submit_release`，单子停在准备中；只有用户明确说「提交 / 发起审批」时才提交。生产环境提交后进入审批流，非生产进入创建者确认。
 6. 建单完成后立即输出发布单链接 `https://top.tyhdev.com/releases/{ID}`，作为交付第一项；禁止建完单不给链接。
+7. 只有调用 `submit_release` 后，才额外输出「TOP 发布单」链接块（名称 `TOP R-xxx`，格式见第 6 节），供用户转给审批人。只建单未提交时不输出该块，审批人此时无需介入。
 
 MCP 工具 `create_custom_release` 未暴露 `scheduled_at`（TOP 后端支持，网页可设）；确认单里的时间只能由用户在网页补设，或到点由用户确认后手动提交，交付时必须说明。TOP MCP 补上该参数后，本步改为直接传入。
 
@@ -351,6 +352,12 @@ MCP 工具 `create_custom_release` 未暴露 `scheduled_at`（TOP 后端支持�
 - xxx-service：feature/vX → release/vX 已合并 !124（链接）
 - xxx-service：release/vX → main 已创建 MR !125，待审批（链接）
 - xxx-service：代码冲突，停在第一段（链接）
+
+### TOP 发布单（已提交审批时才输出，格式同上）
+```
+TOP R-20261228-046
+https://top.tyhdev.com/releases/…
+```
 
 ### 可直接复制（严格对齐 more-tool `named-link-clipboard` 的 message 格式）
 给审批人的 MR 链接块。每项名称一行、链接一行，项之间空一行；按 URL 去重，空链接不输出，保持工程顺序；名称只用工程名，不带 MR IID。第二段 MR 建好后立即单独输出一次（用户要转给审批人），最终交付再输出一次：
