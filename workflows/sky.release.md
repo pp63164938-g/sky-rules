@@ -29,6 +29,7 @@ allow_implicit_invocation: false
 - 有 PingCode 链接时，发布标题 = 工单标题原样（如 `【v4.1329.0】本地化开发票`，不拼接不改写），发布描述 = 工单链接。没有 PingCode 时描述才写一两句「改了什么」，取自用户口述。禁止把工程清单、SQL、Nacos、计划时间塞进描述。
 - 可直接复制的内容严格对齐 more-tool 公共函数 `named-link-clipboard.ts` 的 message 格式（名称一行、链接一行、项间空行、URL 去重）；名称只用工程名，禁止自创「名称 ！IID URL」单行格式。
 - SQL / Nacos 变更必须逐项检查：从工单描述、提交记录和用户说明扫描信号；命中或用户确认存在时才纳入发布单步骤。禁止凭空添加，也禁止静默忽略。
+- XXL-Job 变更在线上属于 SQL 变更：测试环境可以在调度中心页面直接改，但线上必须生成 `xxl_job.xxl_job_info` 的 `UPDATE` / `INSERT` 走 SQL 工单，禁止在确认单、发版日志或操作步骤里写「调度中心改 cron」。改 `schedule_conf` 时必须一起更新 `trigger_next_time`。
 - MCP 无法回读 SQL / Nacos 步骤的配置内容（data_id、变更值、SQL 正文），只能看步骤名和顺序。含 SQL / Nacos 步骤的发布单，交付时必须提醒用户在网页打开这两个步骤核对内容；禁止声称已核对。
 - 计划执行时间默认次日 09:15（Asia/Shanghai）。TOP 后端支持 `scheduled_at`，但 MCP 工具 `create_custom_release` 未暴露该参数，建出的单为默认时间；必须写入确认单和描述，交付时提醒用户在网页补设或到点手动提交。
 - 任一服务未注册、未配置目标环境或分支不被允许时，该服务不得进入执行；禁止静默跳过，必须在确认单和交付里单列。
@@ -164,7 +165,7 @@ allow_implicit_invocation: false
 ### 3.5 SQL / Nacos 变更检查
 
 - 信号来源三处：PingCode 工单 `description`、每个合并阶段 `compare_branches` 返回的提交标题、用户说明。
-- 关键词：`sql`、`ddl`、`dml`、`migration`、`脚本`、`nacos`、`data_id`、`配置`、`config`。命中即标「疑似」，交用户确认。
+- 关键词：`sql`、`ddl`、`dml`、`migration`、`脚本`、`nacos`、`data_id`、`配置`、`config`、`xxl`、`job`、`cron`、`调度`、`定时任务`。命中即标「疑似」，交用户确认。
 - 用户确认存在时收集步骤参数：
   - SQL：`list_connections` 查 `middleware_connection_id`，用户给 `db_name`、`sql_text`，可选 `rollback_sql`。
   - Nacos：`nacos_instance`（TOP 连接名，如 `生产环境-nacos-01-昆仑`）、`namespace`、`group`、`data_id`；`operation_mode` 用枚举值 `modify` / `create`（禁止传中文，传了后端存空，网页回显空白）；`config_type` 用 `yaml` / `properties`；`config_changes` 为 **string** 类型的 YAML 增量（修改时填），`full_content` 为完整内容（新建时必填）。
@@ -176,8 +177,11 @@ allow_implicit_invocation: false
 
 | 变更 | 测试环境 | 线上环境 | 依据 |
 | --- | --- | --- | --- |
+| xxl-job 变更方式 | 可在调度中心页面直接改 | **必须走 SQL 工单**，不允许在调度中心页面改 | 用户约定 |
 | xxl-job 库名 | `xxl_job_01` | `xxl_job` | 用户提供的生产 / 测试 SQL 对照 |
 | xxl-job 表名 | `xxl_job_01.xxl_job_info` | `xxl_job.xxl_job_info` | 同上 |
+| xxl-job 改 cron | 页面保存后自动重算 | `UPDATE` 改 `schedule_conf` 时必须一起更新 `trigger_next_time`，否则下一次仍按旧时间触发 | 用户提供的生产 SQL |
+| xxl-job 新增任务 | 页面新增 | `INSERT` 并计算 `trigger_next_time` | 同上 |
 | xxl-job `trigger_next_time` | 通常省略 | 必须按 `schedule_conf` 推导下次触发并与调度周期对齐 | 用户提供的生产 SQL |
 | xxl_job 库 → TOP 连接名 | `mysql-05` | `mysql-14-prod` | 用户提供的生产 SQL 弹窗截图 |
 | kunlun_srm 库 → TOP 连接名 | — | `mysql-13-prod` | 用户提供的生产 SQL 弹窗截图 |
