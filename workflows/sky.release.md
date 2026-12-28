@@ -32,6 +32,7 @@ allow_implicit_invocation: false
 - XXL-Job 变更在线上属于 SQL 变更：测试环境可以在调度中心页面直接改，但线上必须生成 `xxl_job.xxl_job_info` 的 `UPDATE` / `INSERT` 走 SQL 工单，禁止在确认单、发版日志或操作步骤里写「调度中心改 cron」。改 `schedule_conf` 时必须一起更新 `trigger_next_time`。
 - MCP 无法回读 SQL / Nacos 步骤的配置内容（data_id、变更值、SQL 正文），只能看步骤名和顺序。含 SQL / Nacos 步骤的发布单，交付时必须提醒用户在网页打开这两个步骤核对内容；禁止声称已核对。
 - 计划执行时间默认次日 09:15（Asia/Shanghai）。TOP 后端支持 `scheduled_at`，但 MCP 工具 `create_custom_release` 未暴露该参数，建出的单为默认时间；必须写入确认单和描述，交付时提醒用户在网页补设或到点手动提交。
+- 发布类型必须在确认单里显性写出（常规迭代 / 大版本更新），让用户在草稿阶段感知。默认常规迭代，直接进运维审批；用户要求大版本更新时传 `is_major_update=true`（需安全测试），并在确认单标注。
 - 任一服务未注册、未配置目标环境或分支不被允许时，该服务不得进入执行；禁止静默跳过，必须在确认单和交付里单列。
 - 一律新建发布单，不复用任何存量准备中单。
 - 合并返回代码冲突时立即停在当前阶段，输出冲突的源分支 → 目标分支和 MR 链接，提醒用户先在 GitLab 解决；禁止重试合并或绕过。
@@ -242,6 +243,8 @@ TOP 发布单同阶段内步骤并发、不同阶段串行（R-20261209-329 实�
    依据：PingCode 工单链接；无 PingCode 时为用户口述一两句改动，标「建议」
 3. **时间**：次日 09:15，需网页设置 — 默认
    依据：用户约定默认值，本次未指定
+4. **发布类型**：常规迭代 — 默认
+   依据：用户未指定大版本；对应 create_custom_release 的 is_major_update=false，直接进运维审批，不经安全测试
 4. **环境**：env1（n 个服务）、env2（m 个服务），全部生产 — 已定 ⚠️ 与你说的不同：你说的 env-A → 实际 env1 / env2
    依据：get_service_detail 返回各服务均未配置 env-A
 5. **范围**：合并 n 个工程（基础包 m 个）→ 建 1 张单：部署 n 个服务 + SQL m 条 — 已定
@@ -314,7 +317,7 @@ N. create_custom_release + 逐步 add_release_step → 输出发布单链接
 
 ### 5.2 创建发布单（TOP）
 
-1. `create_custom_release`（标题、主环境 key、描述）→ 记下返回的 ID 和单号。主环境取服务数最多的那个；MCP 头部只接受单环境，不影响步骤各自带环境。
+1. `create_custom_release`（标题、主环境 key、描述、`is_major_update`）→ 记下返回的 ID 和单号。`is_major_update` 按确认单的发布类型传：常规迭代传 false，大版本更新传 true（需安全测试）。主环境取服务数最多的那个；MCP 头部只接受单环境，不影响步骤各自带环境。
 2. 按 3.8 的顺序建多阶段并用 `stage_id` 填步骤（R-20261222-161 实证）：
    - 新建单自带 1 个阶段（阶段 1），`list_release_stages` 可读其 `stage_id`；阶段 1 / Nacos 步骤不传 `stage_id` 或传阶段 1 的 ID。
    - 阶段 1 步骤加完后，`create_release_stage(label="后端部署")` → 立刻用返回的 `stage_id` 加后端部署步骤；加完再 `create_release_stage(label="前端部署")` → 加前端部署步骤。
@@ -393,6 +396,7 @@ http://gitlab.praise.com/…/-/merge_requests/2376
 | 发布单详情页路径 | 用户验证：`/releases/{ID}` | 链接 404 | 停止拼链接，向用户要新路径 |
 | TOP 定时能力 | 后端支持 `scheduled_at`（网页必填项）；MCP `create_custom_release` 未暴露该参数 | MCP 新增 `scheduled_at` 参数 | 更新 5.2 改为直接传入，并更新第 0 节表述 |
 | 计划时间默认值 | 用户约定次日 09:15 | 用户改约定 | 更新第 0 节 |
+| 发布类型 | TOP 网页「修改发布类型」弹窗：常规迭代直接进运维审批，大版本更新需安全测试；MCP 参数 `is_major_update` | 参数改名或新增审批类型 | 更新第 0 节与 5.2 |
 | xxl-job 库表命名与 trigger_next_time | 用户提供的生产 / 测试 SQL 对照 | 命名规则变化 | 更新 3.5 映射表 |
 | xxl_job 库对应的生产连接 | 用户提供的生产 SQL 弹窗截图 | 连接改名 | 重新截图确认后更新 3.5 映射表 |
 | kunlun_srm 库对应的生产连接 | 用户提供的生产 SQL 弹窗截图（mysql-13-prod） | 连接改名 | 重新截图确认后更新 3.5 映射表 |
