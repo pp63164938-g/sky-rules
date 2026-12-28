@@ -169,6 +169,7 @@ allow_implicit_invocation: false
 - 用户确认存在时收集步骤参数：
   - SQL：`list_connections` 查 `middleware_connection_id`，用户给 `db_name`、`sql_text`，可选 `rollback_sql`。
   - Nacos：`nacos_instance`（TOP 连接名，如 `生产环境-nacos-01-昆仑`）、`namespace`、`group`、`data_id`；`operation_mode` 用枚举值 `modify` / `create`（禁止传中文，传了后端存空，网页回显空白）；`config_type` 用 `yaml` / `properties`；`config_changes` 为 **string** 类型的 YAML 增量（修改时填），`full_content` 为完整内容（新建时必填）。
+  - **Nacos 步骤只能追加，不能修改或删除**（平台「按最终结果填写，同名配置项默认整段替换，不存在的配置项会新增，列表只追加、不修改、不删除」）。需要删 key 或改注释的变更，`config_changes` 做不到，必须改用 `generic_task` 通用任务让运维在控制台手动改。`config_changes` 里可以带注释行，新增的段会原样保留。
 - Nacos 有 `sky_nacos_get_config` 时先读当前值作为变更前快照放进确认单。
 - SQL 的自动审核在提交时执行；有 warning 时 DBA 审批必须显式勾「已知悉」。
 - 三处都没信号且用户确认没有时，确认单写「无 SQL / Nacos 变更」。
@@ -289,7 +290,7 @@ N. create_custom_release + 逐步 add_release_step → 输出发布单链接
 
 ## 5. 阶段三：执行写操作
 
-只在用户对最新确认单明确确认后进入。按先合并、后建单的顺序；合并阶段任一步阻断时停止，不建单。
+只在用户对最新确认单明确确认后进入。合并与建单的依赖关系：TOP 发布单的部署步骤在提交后才执行，不依赖 main 是否已合并；因此第二段 MR 建好后即可建 TOP 单，不必等用户确认合并 main。合并阶段任一步阻断（代码冲突）时停止，不建单。
 
 ### 5.1 分支合并（more-tool）
 
@@ -300,7 +301,8 @@ N. create_custom_release + 逐步 add_release_step → 输出发布单链接
 1. `release/*` 不存在时 `create_branch`（`ref=main`）。
 2. 第一段：`create_merge_request`（源 = 开发分支，目标 = `release/*`）→ `merge_merge_request`。第一段无需审批，可合并就直接合。
 3. 第一段全部合入后，第二段：`create_merge_requests`（`targetBranches=["main"]`）只准备 MR 并返回链接，不合并。
-4. 第二段合并必须等用户看过 MR 链接并再次明确确认，才逐个 `merge_merge_request`。
+4. **第二段 MR 建好后立即输出可复制链接块**（格式见第 6 节），供用户转给审批人；同时进入 5.2 建 TOP 单，不等合并确认。
+5. 第二段合并必须等用户看过 MR 链接并再次明确确认，才逐个 `merge_merge_request`。
 
 合并规则：
 
@@ -351,7 +353,7 @@ MCP 工具 `create_custom_release` 未暴露 `scheduled_at`（TOP 后端支持�
 - xxx-service：代码冲突，停在第一段（链接）
 
 ### 可直接复制（严格对齐 more-tool `named-link-clipboard` 的 message 格式）
-每项名称一行、链接一行，项之间空一行；按 URL 去重，空链接不输出，保持工程顺序；名称只用工程名，不带 MR IID：
+给审批人的 MR 链接块。每项名称一行、链接一行，项之间空一行；按 URL 去重，空链接不输出，保持工程顺序；名称只用工程名，不带 MR IID。第二段 MR 建好后立即单独输出一次（用户要转给审批人），最终交付再输出一次：
 ```
 skyline-kunlun-base
 http://gitlab.praise.com/…/-/merge_requests/3450
