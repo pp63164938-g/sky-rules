@@ -654,7 +654,10 @@ def check_index_files(entries: list[dict[str, str]]) -> None:
         "不构成触发条件",
         "发布确认单",
         "禁止执行任何写操作",
-        "基础包只参与合并",
+        "环境默认线上",
+        "发布路径固定两段",
+        "基础包合并即自动构建",
+        "交付前必须自查执行过程",
     ]
     missing_release_markers = [
         marker for marker in required_release_markers if marker not in release_workflow
@@ -665,7 +668,10 @@ def check_index_files(entries: list[dict[str, str]]) -> None:
             + ", ".join(missing_release_markers)
         )
     else:
-        STATE.ok("sky.release.md 已限制为用户显式调用并包含发布确认门禁与基础包约束")
+        STATE.ok(
+            "sky.release.md 已限制为用户显式调用并包含发布确认门禁、默认线上、"
+            "固定两段、基础包自动构建与交付自查约束"
+        )
 
 
 def split_frontmatter(text: str) -> tuple[dict[str, str], str]:
